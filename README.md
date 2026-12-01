@@ -12,7 +12,7 @@ Os dados sintéticos chegam a um bucket S3, gravados periodicamente pelo gerador
    - as roles `LAB_*`;
    - o banco `VR_LAB`;
    - o Git repository do lab;
-   - a storage integration com o bucket. Envie ao instrutor o `STORAGE_AWS_IAM_USER_ARN` e o `STORAGE_AWS_EXTERNAL_ID` mostrados no `DESC INTEGRATION`.
+   - o stage externo sobre o bucket público do lab (`s3://se-br-oregon-snowday-680819126187-us-west-2-an/beneficios/`), sem storage integration nem credencial.
 
    Se o bucket não liberar a tempo, use o **plano B** do bloco 0: os mesmos dados gerados dentro da conta, num stage interno.
 
@@ -31,7 +31,7 @@ python3 -m venv .venv && .venv/bin/pip install -r ingestao/requirements.txt
 
 Pela tela, o portal do professor (`scripts/portais_local.sh`, http://localhost:3001, senha `PORTAL_SENHA`) edita o `config.yml` e faz setup, seed, lote avulso, iniciar e parar o loop, com log ao vivo. Veja `portal/instrutor/README.md`.
 
-Para a trial ler o bucket, a trust policy da IAM role precisa incluir o IAM user e o external ID da integração `VR_S3` de cada trial.
+As trials leem o bucket sem integração: ele precisa liberar `s3:ListBucket` e `s3:GetObject` para leitura pública no prefixo `beneficios/`. O gerador grava nesse mesmo prefixo (ajuste `bucket` no `config.yml`).
 
 ## Build
 

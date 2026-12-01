@@ -183,39 +183,25 @@ nos:
     modulo: conta
     trilha: aluno
     titulo: "O bucket com os dados"
-    feature: "Storage Integration (S3) + stage externo"
+    feature: "Stage externo (S3)"
     depende_de: [c_repo]
-    tempo_min: 10
+    tempo_min: 5
     objetivo: "Ligar a sua conta ao bucket S3 onde o gerador do instrutor grava os dados, uma pasta por tabela e horário de ingestão."
-    dica: "Depois do DESC INTEGRATION, envie ao instrutor STORAGE_AWS_IAM_USER_ARN e STORAGE_AWS_EXTERNAL_ID: ele inclui os dois na trust policy da role na AWS. Até isso acontecer, o LIST falha com 'not authorized to perform: sts:AssumeRole'. Sem tempo para esperar? Use o plano B logo abaixo."
-    vantagem: "Credencial da nuvem fora do código: o stage lê o bucket pela integração, sem chave de acesso."
+    dica: "O bucket do lab é de leitura pública, então o stage aponta direto para a URL, sem storage integration e sem credencial. Se o LIST falhar com 'Access Denied', o bucket ainda não está liberado: use o plano B logo abaixo."
+    vantagem: "Uma instrução e os arquivos do bucket já podem ser listados, consultados e carregados."
     sql: |
-      -- ## Storage integration: a ponte com o bucket S3, sem chave de acesso no código.
-      -- A conta assume a IAM role do lab. O DESC no fim mostra os dois valores para enviar ao instrutor:
-      -- STORAGE_AWS_IAM_USER_ARN e STORAGE_AWS_EXTERNAL_ID.
-      USE ROLE ACCOUNTADMIN;
-      CREATE STORAGE INTEGRATION IF NOT EXISTS VR_S3
-        TYPE = EXTERNAL_STAGE
-        STORAGE_PROVIDER = 'S3'
-        ENABLED = TRUE
-        STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::484577546576:role/dpc-piroto-role'
-        STORAGE_ALLOWED_LOCATIONS = ('s3://dpc-oregon/snowday/VR/')
-        COMMENT = 'Snowday VR: bucket do lab';
-      GRANT USAGE ON INTEGRATION VR_S3 TO ROLE LAB_ROLE;
-      DESC INTEGRATION VR_S3;
-      
-      -- ## Stage do bucket: o schema RAW e o stage externo que lê o bucket pela integração.
+      -- ## Stage do bucket: o schema RAW e o stage externo que lê o bucket público do lab.
+      -- Sem STORAGE_INTEGRATION nem CREDENTIALS: o bucket libera leitura e listagem para todos.
       -- Os dados chegam em <tabela>/<AAAA-MM-DD>/<HH-MI-SS>/, uma pasta por ingestão.
       USE ROLE LAB_ROLE;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
       CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_VR
-        URL = 's3://dpc-oregon/snowday/VR/'
-        STORAGE_INTEGRATION = VR_S3
+        URL = 's3://se-br-oregon-snowday-680819126187-us-west-2-an/beneficios/'
         DIRECTORY = (ENABLE = TRUE)
-        COMMENT = 'Bucket S3 do lab';
+        COMMENT = 'Bucket S3 do lab (leitura pública)';
     checkpoint: "LIST @VR_LAB.RAW.STG_VR/empresas/;"
     docs:
-      - {titulo: "Storage integration para S3", url: "https://docs.snowflake.com/en/user-guide/data-load-s3-config-storage-integration"}
+      - {titulo: "CREATE STAGE (externo)", url: "https://docs.snowflake.com/en/sql-reference/sql/create-stage"}
 
   - id: c_s3_b
     modulo: conta
@@ -1176,7 +1162,7 @@ nos:
     depende_de: [a_custo]
     tempo_min: 3
     objetivo: "Opcional: apagar tudo o que o lab criou, quando você não for mais usar a trial."
-    dica: "Remoção irreversível. O DROP DATABASE leva junto o projeto DCM, as tabelas, as políticas e o pipeline. Não use o PURGE do DCM aqui: ele tenta apagar o schema GOVERNANCA antes de soltar as políticas das tabelas e falha. As integrações VR_S3 e GIT_LAB ficam: recriar a VR_S3 muda o external ID e exige nova trust policy na AWS."
+    dica: "Remoção irreversível. O DROP DATABASE leva junto o projeto DCM, as tabelas, as políticas e o pipeline. Não use o PURGE do DCM aqui: ele tenta apagar o schema GOVERNANCA antes de soltar as políticas das tabelas e falha. As integrações GIT_LAB e VR_EMAIL ficam para um próximo lab."
     vantagem: "Conta limpa em poucos comandos, sem objeto esquecido gastando crédito."
     sql: |
       -- ## Remoção: o banco do lab e o que ele criou fora do banco (warehouse, compute pool e roles)
