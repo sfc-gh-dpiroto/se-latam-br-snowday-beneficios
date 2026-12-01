@@ -16,11 +16,11 @@ TENDENCIA = "VR_LAB.GOLD.DT_TENDENCIA_MENSAL"
 CATEGORIA = "VR_LAB.GOLD.DT_GASTO_CATEGORIA"
 SALDO = "VR_LAB.GOLD.DT_SALDO_EMPRESA"
 
-# Perfil -> (role, warehouse). O dono usa o warehouse do lab; as roles de negócio consultam no COMPUTE_WH.
+# Perfil -> (role, warehouse). O ACCOUNTADMIN usa o warehouse do lab; as roles de negócio consultam no COMPUTE_WH.
 PERFIS = {
-    "Dono": ("LAB_ROLE", "WH_LAB"),
+    "ACCOUNTADMIN": ("ACCOUNTADMIN", "WH_LAB"),
     "Analista": ("LAB_ANALISTA", "COMPUTE_WH"),
-    "Executivo": ("LAB_EXECUTIVO", "COMPUTE_WH"),
+    "Diretor": ("LAB_DIRETOR", "COMPUTE_WH"),
 }
 
 ZERO = Decimal("0.00")

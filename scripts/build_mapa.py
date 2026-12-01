@@ -309,15 +309,15 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None):
     cells = [_md(_cid(nid, "capa"),
                  f"# {titulo}\n\n![Diagrama do bloco](attachment:{nome_img})\n\n{descricao}\n\n{tabela}\n\n"
                  f"O mesmo diagrama aparece no mapa do lab. Marque cada passo como concluído por lá.\n", anexos)]
-    # O bloco 0 começa como ACCOUNTADMIN e cria a LAB_ROLE; os demais abrem com o contexto do lab.
+    # O bloco 0 começa como ACCOUNTADMIN e cria as roles de negócio; os demais abrem com o contexto do lab.
     # No bloco 1 o WH_LAB ainda não existe: ele nasce no DEPLOY do DCM.
     if nid != "conta":
         wh = "COMPUTE_WH" if nid == "preparacao" else "WH_LAB"
         cells.append(_md(_cid(nid, "ctx-md"), "### Contexto de trabalho\n\nA role, o warehouse e o banco do lab, numa célula só. "
                          "Rode antes dos passos deste notebook.\n"))
         cells.append(_sql(_cid(nid, "ctx-sql"), f"{nid}_contexto",
-                          "-- Contexto de trabalho: a role dona do lab, só ela ativa na sessão, o warehouse e o banco.\n"
-                          f"USE ROLE LAB_ROLE;\nUSE SECONDARY ROLES NONE;\nUSE WAREHOUSE {wh};\nUSE DATABASE VR_LAB;"))
+                          "-- Contexto de trabalho: o ACCOUNTADMIN, só ele ativo na sessão, o warehouse e o banco.\n"
+                          f"USE ROLE ACCOUNTADMIN;\nUSE SECONDARY ROLES NONE;\nUSE WAREHOUSE {wh};\nUSE DATABASE VR_LAB;"))
     for k, p in enumerate(passos, 1):
         nomes = {x["id"]: x["titulo"] for x in d["nos"]}
         deps = [nomes[x] for x in p.get("depende_de", [])]

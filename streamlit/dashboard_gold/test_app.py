@@ -36,7 +36,7 @@ def rodar(conexao):
 def test_sem_permissao_mostra_o_passo_do_lab():
     at = rodar(ConexaoFalsa("Object 'VR_LAB.GOLD.DT_TENDENCIA_MENSAL' does not exist or not authorized."))
     assert not at.exception
-    assert at.warning and "Publicar para o executivo" in at.warning[0].value
+    assert at.warning and "Publicar para o diretor" in at.warning[0].value
 
 
 def test_kpis_com_dados():

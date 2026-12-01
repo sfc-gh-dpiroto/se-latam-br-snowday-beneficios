@@ -51,7 +51,7 @@ modulos:
     nome: "5. Governança"
     cor: "#A4493D"
     notebook: "05_governanca.ipynb"
-    descricao: "Dados sensíveis protegidos por perfil: o analista e o executivo veem coisas diferentes na mesma tabela."
+    descricao: "Dados sensíveis protegidos por perfil: o analista e o diretor veem coisas diferentes na mesma tabela."
   - id: consumo
     nome: "6. Consumo de dados"
     cor: "#5B7F3A"
@@ -82,41 +82,24 @@ nos:
     feature: "RBAC + Resource Monitor + Compute Pool"
     depende_de: [c_trial]
     tempo_min: 5
-    objetivo: "Criar as três roles do lab, o banco VR_LAB e os recursos de conta que só o ACCOUNTADMIN cria."
-    dica: "LAB_ROLE é a dona de tudo no VR_LAB. LAB_ANALISTA e LAB_EXECUTIVO são perfis de negócio para o bloco de governança: as três são suas, e você troca entre elas com USE ROLE."
-    vantagem: "Menor privilégio desde o início: o ACCOUNTADMIN só cria o que é de conta, e o trabalho do dia a dia roda com uma role própria."
+    objetivo: "Criar as duas roles de negócio da governança, o banco VR_LAB e os recursos de conta do lab."
+    dica: "Todo o lab roda como ACCOUNTADMIN. LAB_ANALISTA e LAB_DIRETOR existem só para o bloco de governança: você troca para elas com USE ROLE e vê o que cada perfil enxerga."
+    vantagem: "Um só contexto de trabalho, sem troca de role: as roles aparecem só onde mudam o resultado, nas políticas de governança."
     sql: |
-      -- ## Roles do lab: cria as três roles do lab e concede todas ao seu usuário.
-      -- LAB_ROLE é a dona de tudo no banco VR_LAB; LAB_ANALISTA e LAB_EXECUTIVO são os perfis de negócio do bloco 5.
+      -- ## Roles de negócio: LAB_ANALISTA e LAB_DIRETOR, os perfis do bloco de governança, concedidos ao seu usuário.
+      -- O analista vê só a carteira dele e PII parcial; o diretor vê todas as empresas, sem PII.
       USE ROLE ACCOUNTADMIN;
-      CREATE ROLE IF NOT EXISTS LAB_ROLE COMMENT = 'Snowday VR: dona do banco VR_LAB';
       CREATE ROLE IF NOT EXISTS LAB_ANALISTA COMMENT = 'Snowday VR: analista, vê só a carteira e PII parcial';
-      CREATE ROLE IF NOT EXISTS LAB_EXECUTIVO COMMENT = 'Snowday VR: executivo, vê tudo sem PII';
-      -- Hierarquia: o SYSADMIN enxerga o que as roles do lab criarem.
-      GRANT ROLE LAB_ROLE TO ROLE SYSADMIN;
-      GRANT ROLE LAB_ANALISTA TO ROLE SYSADMIN;
-      GRANT ROLE LAB_EXECUTIVO TO ROLE SYSADMIN;
-      -- As três roles ficam disponíveis para você (troque entre elas com USE ROLE).
+      CREATE ROLE IF NOT EXISTS LAB_DIRETOR COMMENT = 'Snowday VR: diretor, vê tudo sem PII';
       SET eu = CURRENT_USER();
-      GRANT ROLE LAB_ROLE TO USER IDENTIFIER($eu);
       GRANT ROLE LAB_ANALISTA TO USER IDENTIFIER($eu);
-      GRANT ROLE LAB_EXECUTIVO TO USER IDENTIFIER($eu);
-      
-      -- ## Privilégios de conta e warehouse de consumo: o que a LAB_ROLE pode fazer na conta e o warehouse dos perfis de negócio.
-      -- CREATE WAREHOUSE: o DCM cria o WH_LAB. EXECUTE TASK: o pipeline e a ingestão contínua. APPLY MASKING POLICY: o bloco 5.
-      USE ROLE ACCOUNTADMIN;
-      GRANT CREATE WAREHOUSE, EXECUTE TASK, EXECUTE MANAGED TASK, APPLY MASKING POLICY ON ACCOUNT TO ROLE LAB_ROLE;
+      GRANT ROLE LAB_DIRETOR TO USER IDENTIFIER($eu);
       -- O COMPUTE_WH já existe em toda trial: os perfis de negócio consultam nele (dashboard e agente).
-      GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_ROLE;
       GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_ANALISTA;
-      GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_EXECUTIVO;
+      GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_DIRETOR;
       
-      -- ## Banco do lab: cria o banco VR_LAB e passa a propriedade para a LAB_ROLE.
-      -- Daqui em diante, tudo dentro do banco é criado pela LAB_ROLE, não pelo ACCOUNTADMIN.
-      USE ROLE ACCOUNTADMIN;
+      -- ## Banco do lab: o banco VR_LAB, de propriedade do ACCOUNTADMIN, onde tudo o mais é criado.
       CREATE DATABASE IF NOT EXISTS VR_LAB COMMENT = 'Snowday VR: banco do lab';
-      GRANT OWNERSHIP ON SCHEMA VR_LAB.PUBLIC TO ROLE LAB_ROLE COPY CURRENT GRANTS;
-      GRANT OWNERSHIP ON DATABASE VR_LAB TO ROLE LAB_ROLE COPY CURRENT GRANTS;
       
       -- ## Compute pool: as máquinas que rodam os notebooks e o code bundle Spark do bloco 4.
       -- Liga sob demanda e desliga sozinho depois de 10 minutos sem uso.
@@ -125,7 +108,6 @@ nos:
         MIN_NODES = 1 MAX_NODES = 2 INSTANCE_FAMILY = CPU_X64_XS
         AUTO_SUSPEND_SECS = 600 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE
         COMMENT = 'Snowday VR: notebooks e code bundle';
-      GRANT USAGE, MONITOR ON COMPUTE POOL CP_LAB TO ROLE LAB_ROLE;
       
       -- ## Limite de créditos: um resource monitor para o lab não gastar além do previsto.
       -- Avisa em 80% e suspende os warehouses em 100% dos 50 créditos.
@@ -139,8 +121,7 @@ nos:
       -- ## Integração de e-mail: usada pelo relatório agendado (passo opcional do bloco 6).
       USE ROLE ACCOUNTADMIN;
       CREATE NOTIFICATION INTEGRATION IF NOT EXISTS VR_EMAIL TYPE = EMAIL ENABLED = TRUE;
-      GRANT USAGE ON INTEGRATION VR_EMAIL TO ROLE LAB_ROLE;
-    checkpoint: "SHOW GRANTS TO ROLE LAB_ROLE;"
+    checkpoint: "SHOW ROLES LIKE 'LAB_%';"
     docs:
       - {titulo: "Controle de acesso", url: "https://docs.snowflake.com/en/user-guide/security-access-control-overview"}
       - {titulo: "Resource monitors", url: "https://docs.snowflake.com/en/user-guide/resource-monitors"}
@@ -157,18 +138,16 @@ nos:
     vantagem: "Uma cópia versionada dos arquivos do lab dentro da conta, sem copiar e colar e sem instalar nada."
     sql: |
       -- ## Acesso ao GitHub: a API integration que libera a conta para ler repositórios do GitHub.
-      -- Só o ACCOUNTADMIN cria integrações; a LAB_ROLE recebe o uso.
       USE ROLE ACCOUNTADMIN;
       CREATE API INTEGRATION IF NOT EXISTS GIT_LAB
         API_PROVIDER = git_https_api
         API_ALLOWED_PREFIXES = ('https://github.com/')
         ENABLED = TRUE
         COMMENT = 'Snowday VR: leitura do repositório do lab';
-      GRANT USAGE ON INTEGRATION GIT_LAB TO ROLE LAB_ROLE;
       
       -- ## Repositório do lab: o schema GIT e o Git repository com os arquivos do lab (DCM, scripts e documentos).
       -- O FETCH traz a versão mais recente; rode de novo depois de cada push no GitHub.
-      USE ROLE LAB_ROLE;
+      USE ROLE ACCOUNTADMIN;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.GIT COMMENT = 'Repositório do lab';
       -- Troque <ORGANIZACAO> pelo endereço que o instrutor passar.
       CREATE GIT REPOSITORY IF NOT EXISTS VR_LAB.GIT.SNOWDAY
@@ -193,7 +172,7 @@ nos:
       -- ## Stage do bucket: o schema RAW e o stage externo que lê o bucket público do lab.
       -- Sem STORAGE_INTEGRATION nem CREDENTIALS: o bucket libera leitura e listagem para todos.
       -- Os dados chegam em <tabela>/<AAAA-MM-DD>/<HH-MI-SS>/, uma pasta por ingestão.
-      USE ROLE LAB_ROLE;
+      USE ROLE ACCOUNTADMIN;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
       CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_VR
         URL = 's3://se-br-oregon-snowday-680819126187-us-west-2-an/beneficios/'
@@ -217,7 +196,7 @@ nos:
     sql: |
       -- ## Stage interno no lugar do bucket: o schema RAW e um stage com o mesmo nome do stage do bucket.
       -- O resto do lab não muda: tudo continua lendo VR_LAB.RAW.STG_VR.
-      USE ROLE LAB_ROLE;
+      USE ROLE ACCOUNTADMIN;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
       CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_VR
         DIRECTORY = (ENABLE = TRUE)
@@ -226,13 +205,13 @@ nos:
       
       -- ## Gerador de dados: cria a procedure GERAR_LOTE, a mesma que alimenta o bucket, lida do repositório.
       -- O USING preenche o schema da procedure e o stage de destino.
-      USE ROLE LAB_ROLE;
+      USE ROLE ACCOUNTADMIN;
       EXECUTE IMMEDIATE FROM @VR_LAB.GIT.SNOWDAY/branches/main/ingestao/sql/gerar_lote.sql
         USING (schema => 'VR_LAB.RAW', stage => 'VR_LAB.RAW.STG_VR');
       
       -- ## Histórico: grava 12 meses fechados e o mês corrente no stage (cerca de 30 segundos).
       -- Cerca de 550 mil transações, mais eventos, reclamações, empresas, estabelecimentos, beneficiários e recargas.
-      USE ROLE LAB_ROLE;
+      USE ROLE ACCOUNTADMIN;
       USE WAREHOUSE COMPUTE_WH;
       CALL VR_LAB.RAW.GERAR_LOTE(CURRENT_TIMESTAMP()::TIMESTAMP_NTZ, 'seed', 600000, NULL);
       ALTER STAGE VR_LAB.RAW.STG_VR REFRESH;
@@ -251,7 +230,7 @@ nos:
     sql: |
       -- ## Documentos: o stage interno dos PDFs de regras e contratos, copiados do repositório.
       -- AI_PARSE_DOCUMENT exige stage interno com criptografia SSE, por isso os PDFs não ficam no bucket.
-      USE ROLE LAB_ROLE;
+      USE ROLE ACCOUNTADMIN;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
       CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_DOCS
         DIRECTORY = (ENABLE = TRUE)
@@ -263,7 +242,7 @@ nos:
       
       -- ## Formatos de arquivo e categorias de MCC: como ler Parquet e JSON, e a tabela de categoria de cada estabelecimento.
       -- O scanner vetorizado acelera a leitura de Parquet; STRIP_OUTER_ARRAY lê arrays JSON linha a linha.
-      USE ROLE LAB_ROLE;
+      USE ROLE ACCOUNTADMIN;
       CREATE FILE FORMAT IF NOT EXISTS VR_LAB.RAW.FF_PARQUET TYPE = PARQUET USE_VECTORIZED_SCANNER = TRUE;
       CREATE FILE FORMAT IF NOT EXISTS VR_LAB.RAW.FF_JSON TYPE = JSON STRIP_OUTER_ARRAY = TRUE;
       -- Categoria de negócio de cada MCC (código do tipo de estabelecimento).
@@ -289,10 +268,10 @@ nos:
     tempo_min: 3
     objetivo: "Definir role, warehouse e banco de trabalho do lab."
     dica: "Ao abrir cada notebook, escolha o compute pool CP_LAB. O seu warehouse WH_LAB, sempre X-Small, nasce no DEPLOY do projeto DCM; até lá, use o COMPUTE_WH."
-    vantagem: "Você trabalha com a role do lab, não com o ACCOUNTADMIN: o que vale para produção vale aqui."
+    vantagem: "Um contexto só para o lab inteiro: o ACCOUNTADMIN cria e executa tudo, sem grants entre roles."
     sql: |
-      -- A role dona dos objetos do lab.
-      USE ROLE LAB_ROLE;
+      -- Todo o lab roda como ACCOUNTADMIN.
+      USE ROLE ACCOUNTADMIN;
       -- Só a role escolhida vale na sessão (importante no bloco de governança).
       USE SECONDARY ROLES NONE;
       -- Até o DCM criar o WH_LAB, use o warehouse da trial.
@@ -313,7 +292,7 @@ nos:
     vantagem: "Infraestrutura como código nativa, sem Terraform nem estado guardado fora do Snowflake."
     sql: |
       -- ## Projeto DCM: o schema ADMIN e o objeto DCM PROJECT que guarda o estado da sua infraestrutura
-      -- O projeto DCM fica no schema ADMIN, que você cria e passa a ser dono.
+      -- O projeto DCM fica no schema ADMIN, criado pelo ACCOUNTADMIN.
       CREATE SCHEMA IF NOT EXISTS VR_LAB.ADMIN;
       CREATE DCM PROJECT IF NOT EXISTS VR_LAB.ADMIN.LAB;
       -- ## PLAN: o que o DEPLOY criaria, alteraria ou removeria, sem mudar nada
@@ -805,15 +784,15 @@ nos:
     feature: "Tag-based Masking Policy"
     depende_de: [a_tags]
     tempo_min: 15
-    objetivo: "O analista vê o CPF parcial e o nome em hash; o executivo vê tudo mascarado; você, dono, vê o dado aberto."
+    objetivo: "O analista vê o CPF parcial e o nome em hash; o diretor vê tudo mascarado; você, como ACCOUNTADMIN, vê o dado aberto."
     dica: "A política decide pela role da sessão. Por isso o notebook roda USE SECONDARY ROLES NONE: com roles secundárias ligadas, a sua role pessoal continuaria ativa e tudo apareceria aberto."
     vantagem: "Uma política ligada à tag protege automaticamente toda coluna nova que receber a tag."
     sql: |
       -- ## Política de mascaramento: uma regra para todo texto marcado como PII, decidida pela role e pelo valor da tag.
-      -- Dono vê aberto; analista vê CPF parcial e o resto em hash; qualquer outra role vê asteriscos.
+      -- ACCOUNTADMIN vê aberto; analista vê CPF parcial e o resto em hash; qualquer outra role vê asteriscos.
       CREATE OR REPLACE MASKING POLICY VR_LAB.GOVERNANCA.MASK_PII AS (val STRING) RETURNS STRING ->
         CASE
-          WHEN IS_ROLE_IN_SESSION('LAB_ROLE') THEN val
+          WHEN IS_ROLE_IN_SESSION('ACCOUNTADMIN') THEN val
           WHEN IS_ROLE_IN_SESSION('LAB_ANALISTA')
                AND SYSTEM$GET_TAG_ON_CURRENT_COLUMN('VR_LAB.GOVERNANCA.PII_TIPO') = 'cpf'
             THEN '***.***.***-' || RIGHT(val, 2)
@@ -822,18 +801,18 @@ nos:
         END;
       -- Ligando a política à tag, toda coluna marcada passa a ser protegida.
       ALTER TAG VR_LAB.GOVERNANCA.PII_TIPO SET MASKING POLICY VR_LAB.GOVERNANCA.MASK_PII;
-      -- ## Como dono: a mesma consulta com a LAB_ROLE, só ela ativa na sessão. Os dados aparecem abertos.
+      -- ## Como ACCOUNTADMIN: a mesma consulta com o ACCOUNTADMIN, só ele ativo na sessão. Os dados aparecem abertos.
       USE SECONDARY ROLES NONE;
       SELECT cpf, nome, email FROM VR_LAB.BRONZE.BENEFICIARIOS LIMIT 5;
       -- ## Como analista: CPF parcial, nome e e-mail em hash.
       USE ROLE LAB_ANALISTA;
       USE WAREHOUSE COMPUTE_WH;
       SELECT cpf, nome, email FROM VR_LAB.BRONZE.BENEFICIARIOS LIMIT 5;
-      -- ## Como executivo: todos os dados pessoais mascarados.
-      USE ROLE LAB_EXECUTIVO;
+      -- ## Como diretor: todos os dados pessoais mascarados.
+      USE ROLE LAB_DIRETOR;
       SELECT cpf, nome, email FROM VR_LAB.BRONZE.BENEFICIARIOS LIMIT 5;
-      -- ## De volta ao dono: a role e o warehouse do lab para o próximo passo.
-      USE ROLE LAB_ROLE;
+      -- ## De volta ao ACCOUNTADMIN: a role e o warehouse do lab para o próximo passo.
+      USE ROLE ACCOUNTADMIN;
       USE WAREHOUSE WH_LAB;
     docs:
       - {titulo: "Tag-based masking", url: "https://docs.snowflake.com/en/user-guide/tag-based-masking-policies"}
@@ -846,15 +825,15 @@ nos:
     feature: "Row Access Policy"
     depende_de: [a_masking]
     tempo_min: 10
-    objetivo: "O analista vê só as empresas da sua carteira; o executivo e você veem todas."
+    objetivo: "O analista vê só as empresas da sua carteira; o diretor e você veem todas."
     dica: "A regra lê a carteira do seu schema GOVERNANCA (declarada no seu DCM): mudar a carteira não exige mudar a política. Como o pipeline faz TRUNCATE + append e cria as dynamic tables só se faltarem, a política continua lá depois de cada execução."
     vantagem: "A segurança está no dado e vale para SQL, BI, IA e apps."
     sql: |
-      -- ## Política de linhas: dono e executivo veem todas as empresas; o analista, só as da carteira.
+      -- ## Política de linhas: ACCOUNTADMIN e diretor veem todas as empresas; o analista, só as da carteira.
       -- A carteira vem da view GOVERNANCA.CARTEIRA, declarada no DCM.
       CREATE OR REPLACE ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA AS (emp STRING) RETURNS BOOLEAN ->
-        IS_ROLE_IN_SESSION('LAB_ROLE')
-        OR IS_ROLE_IN_SESSION('LAB_EXECUTIVO')
+        IS_ROLE_IN_SESSION('ACCOUNTADMIN')
+        OR IS_ROLE_IN_SESSION('LAB_DIRETOR')
         OR (IS_ROLE_IN_SESSION('LAB_ANALISTA')
             AND EXISTS (SELECT 1 FROM VR_LAB.GOVERNANCA.CARTEIRA c WHERE c.empresa_id = emp));
       -- Aplica nas tabelas gold do Spark e nas dynamic tables de relatório.
@@ -863,17 +842,17 @@ nos:
       ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
       ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
       ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
-      -- ## Como dono: quantas empresas a LAB_ROLE enxerga.
-      SELECT 'dono' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      -- ## Como ACCOUNTADMIN: quantas empresas o ACCOUNTADMIN enxerga.
+      SELECT 'accountadmin' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
       -- ## Como analista: só as empresas da carteira.
       USE ROLE LAB_ANALISTA;
       USE WAREHOUSE COMPUTE_WH;
       SELECT 'analista' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
-      -- ## Como executivo: todas as empresas.
-      USE ROLE LAB_EXECUTIVO;
-      SELECT 'executivo' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
-      -- ## De volta ao dono: a role e o warehouse do lab para o próximo passo.
-      USE ROLE LAB_ROLE;
+      -- ## Como diretor: todas as empresas.
+      USE ROLE LAB_DIRETOR;
+      SELECT 'diretor' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      -- ## De volta ao ACCOUNTADMIN: a role e o warehouse do lab para o próximo passo.
+      USE ROLE ACCOUNTADMIN;
       USE WAREHOUSE WH_LAB;
     docs:
       - {titulo: "Row access policies", url: "https://docs.snowflake.com/en/user-guide/security-row-intro"}
@@ -940,9 +919,9 @@ nos:
       SELECT * FROM SEMANTIC_VIEW(VR_LAB.GOLD.SV_BENEFICIOS
         DIMENSIONS gasto.categoria METRICS gasto.gasto_total, gasto.ticket_medio)
        ORDER BY gasto_total DESC;
-      -- ## Permissões: analista e executivo passam a consultar a semantic view
+      -- ## Permissões: analista e diretor passam a consultar a semantic view
       GRANT SELECT ON SEMANTIC VIEW VR_LAB.GOLD.SV_BENEFICIOS TO ROLE LAB_ANALISTA;
-      GRANT SELECT ON SEMANTIC VIEW VR_LAB.GOLD.SV_BENEFICIOS TO ROLE LAB_EXECUTIVO;
+      GRANT SELECT ON SEMANTIC VIEW VR_LAB.GOLD.SV_BENEFICIOS TO ROLE LAB_DIRETOR;
     docs:
       - {titulo: "Semantic views", url: "https://docs.snowflake.com/en/user-guide/views-semantic/overview"}
 
@@ -983,8 +962,8 @@ nos:
     depende_de: [a_semantic, a_search]
     tempo_min: 15
     objetivo: "Um agente que responde sobre dados (semantic view) e sobre regras (Search) na mesma conversa."
-    dica: "Depois de criar, abra Snowflake Intelligence e faça a mesma pergunta como analista e como executivo. O agente consulta no COMPUTE_WH, que as três roles do lab podem usar. Requer IA liberada na conta."
-    vantagem: "Autoatendimento conversacional para o RH do cliente e para o executivo."
+    dica: "Depois de criar, abra Snowflake Intelligence e faça a mesma pergunta como analista e como diretor. O agente consulta no COMPUTE_WH, que as três roles do lab podem usar. Requer IA liberada na conta."
+    vantagem: "Autoatendimento conversacional para o RH do cliente e para o diretor."
     sql: |
       -- ## Agente: responde sobre dados (semantic view) e regras (Cortex Search) na mesma conversa
       CREATE OR REPLACE AGENT VR_LAB.GOLD.AGENTE_VR
@@ -1001,12 +980,12 @@ nos:
           dados_beneficios: {semantic_view: VR_LAB.GOLD.SV_BENEFICIOS, execution_environment: {type: warehouse, warehouse: COMPUTE_WH}}
           regras_pat: {name: VR_LAB.GOLD.CSS_REGRAS, max_results: 5}
         $$;
-      -- ## Permissões: analista e executivo usam o mesmo agente, cada um com os dados que a sua role vê
-      -- O analista e o executivo usam o mesmo agente; os dados que ele mostra seguem a role de quem pergunta.
+      -- ## Permissões: analista e diretor usam o mesmo agente, cada um com os dados que a sua role vê
+      -- O analista e o diretor usam o mesmo agente; os dados que ele mostra seguem a role de quem pergunta.
       GRANT USAGE ON AGENT VR_LAB.GOLD.AGENTE_VR TO ROLE LAB_ANALISTA;
-      GRANT USAGE ON AGENT VR_LAB.GOLD.AGENTE_VR TO ROLE LAB_EXECUTIVO;
+      GRANT USAGE ON AGENT VR_LAB.GOLD.AGENTE_VR TO ROLE LAB_DIRETOR;
       GRANT USAGE ON CORTEX SEARCH SERVICE VR_LAB.GOLD.CSS_REGRAS TO ROLE LAB_ANALISTA;
-      GRANT USAGE ON CORTEX SEARCH SERVICE VR_LAB.GOLD.CSS_REGRAS TO ROLE LAB_EXECUTIVO;
+      GRANT USAGE ON CORTEX SEARCH SERVICE VR_LAB.GOLD.CSS_REGRAS TO ROLE LAB_DIRETOR;
     docs:
       - {titulo: "Cortex Agents", url: "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents"}
 
@@ -1014,7 +993,7 @@ nos:
     modulo: consumo
     trilha: aluno
     arquivos: [streamlit/dashboard_gold/]
-    titulo: "Dashboard executivo"
+    titulo: "Dashboard diretor"
     feature: "Snowflake Dashboards (Workspaces)"
     depende_de: [a_gold_dt, a_rap]
     tempo_min: 20
@@ -1052,29 +1031,29 @@ nos:
   - id: a_publicar
     modulo: consumo
     trilha: aluno
-    titulo: "Publicar para o executivo"
+    titulo: "Publicar para o diretor"
     feature: "Dashboard artifact + compartilhamento por role"
     depende_de: [a_dashboard]
     tempo_min: 5
-    objetivo: "Dar leitura das tabelas de relatório para LAB_EXECUTIVO e publicar o dashboard como artefato compartilhado com essa role."
-    dica: "No arquivo .dash, use Publish artifact e adicione a role LAB_EXECUTIVO com Can view. O executivo usa o COMPUTE_WH, liberado no bloco 0."
+    objetivo: "Dar leitura das tabelas de relatório para LAB_DIRETOR e publicar o dashboard como artefato compartilhado com essa role."
+    dica: "No arquivo .dash, use Publish artifact e adicione a role LAB_DIRETOR com Can view. O diretor usa o COMPUTE_WH, liberado no bloco 0."
     vantagem: "Publicação com um link só, sem exportar planilha. O artefato roda com as permissões de quem abre."
     sql: |
-      -- ## Permissões: executivo e analista leem as três tabelas de relatório
-      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL TO ROLE LAB_EXECUTIVO;
-      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA TO ROLE LAB_EXECUTIVO;
-      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA TO ROLE LAB_EXECUTIVO;
+      -- ## Permissões: diretor e analista leem as três tabelas de relatório
+      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL TO ROLE LAB_DIRETOR;
+      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA TO ROLE LAB_DIRETOR;
+      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA TO ROLE LAB_DIRETOR;
       -- O seu analista também lê: o mesmo dashboard mostra a ele só as empresas da carteira.
       GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL TO ROLE LAB_ANALISTA;
       GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA TO ROLE LAB_ANALISTA;
       GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA TO ROLE LAB_ANALISTA;
-      -- ## Como executivo: o que ele vai ver no dashboard publicado
-      -- Confira o que o executivo vai ver.
-      USE ROLE LAB_EXECUTIVO;
+      -- ## Como diretor: o que ele vai ver no dashboard publicado
+      -- Confira o que o diretor vai ver.
+      USE ROLE LAB_DIRETOR;
       USE WAREHOUSE COMPUTE_WH;
       SELECT COUNT(DISTINCT empresa_id) AS empresas, SUM(gasto) AS gasto FROM VR_LAB.GOLD.DT_TENDENCIA_MENSAL;
-      -- ## De volta ao dono: a role e o warehouse do lab
-      USE ROLE LAB_ROLE;
+      -- ## De volta ao ACCOUNTADMIN: a role e o warehouse do lab
+      USE ROLE ACCOUNTADMIN;
       USE WAREHOUSE WH_LAB;
     docs:
       - {titulo: "Criar e compartilhar um dashboard", url: "https://docs.snowflake.com/en/user-guide/snowflake-artifacts-create-share"}
@@ -1174,6 +1153,5 @@ nos:
       ALTER COMPUTE POOL IF EXISTS CP_LAB STOP ALL;
       DROP COMPUTE POOL IF EXISTS CP_LAB;
       DROP ROLE IF EXISTS LAB_ANALISTA;
-      DROP ROLE IF EXISTS LAB_EXECUTIVO;
-      DROP ROLE IF EXISTS LAB_ROLE;
+      DROP ROLE IF EXISTS LAB_DIRETOR;
     checkpoint: "SHOW DATABASES LIKE 'VR_LAB';"

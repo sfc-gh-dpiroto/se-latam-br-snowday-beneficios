@@ -9,7 +9,7 @@ Os dados sintéticos chegam a um bucket S3, gravados periodicamente pelo gerador
 1. Abra `mapa/index.html` no navegador. É um arquivo só, que funciona offline. O progresso fica salvo no próprio navegador, e **Salvar progresso** leva o progresso para outra máquina.
 2. No Snowsight, em **Workspaces**, crie um workspace a partir do repositório do lab e abra os notebooks `notebooks/00_conta.ipynb` a `06_consumo.ipynb`, na ordem.
 3. O bloco 0 prepara a trial:
-   - as roles `LAB_*`;
+   - as roles de negócio `LAB_ANALISTA` e `LAB_DIRETOR` (o resto do lab roda como ACCOUNTADMIN);
    - o banco `VR_LAB`;
    - o Git repository do lab;
    - o stage externo sobre o bucket público do lab (`s3://se-br-oregon-snowday-680819126187-us-west-2-an/beneficios/`), sem storage integration nem credencial.
@@ -79,7 +79,7 @@ cd streamlit/dashboard_gold && pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Conecta com o seu usuário da trial e permite trocar entre as roles `LAB_ROLE`, `LAB_ANALISTA` e `LAB_EXECUTIVO`. As máscaras e a row access policy do bloco 5 mudam o que cada uma enxerga. O mesmo painel existe como dashboard nativo do Workspace, no bloco 6.
+Conecta com o seu usuário da trial e permite trocar entre as roles `ACCOUNTADMIN`, `LAB_ANALISTA` e `LAB_DIRETOR`. As máscaras e a row access policy do bloco 5 mudam o que cada uma enxerga. O mesmo painel existe como dashboard nativo do Workspace, no bloco 6.
 
 ## Segredos
 

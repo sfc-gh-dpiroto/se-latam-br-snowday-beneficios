@@ -7,7 +7,7 @@ default_target: LAB
 targets:
   LAB:
     project_name: "VR_LAB.ADMIN.LAB"
-    project_owner: LAB_ROLE
+    project_owner: ACCOUNTADMIN
 
 # Os scripts das camadas (bronze.sql, silver.py, gold_spark.ipynb, gold_dt.sql) viram um code bundle (pipeline.yml).
 assets:
