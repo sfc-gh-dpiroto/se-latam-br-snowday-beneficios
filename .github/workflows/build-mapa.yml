@@ -1,0 +1,32 @@
+name: build-mapa
+# Regenera o mapa, os diagramas e os notebooks sempre que a fonte (lab-map.yml) ou o build mudam,
+# versiona o que foi gerado e publica o mapa no GitHub Pages.
+on:
+  push:
+    branches: [main]
+    paths: ["mapa/lab-map.yml", "mapa/template.html", "mapa/assets/**", "scripts/build_mapa.py"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pyyaml
+      # O runner ubuntu-latest já traz o Google Chrome, usado para gerar os PNGs dos diagramas.
+      - run: python scripts/build_mapa.py --check-links
+      - name: Versionar artefatos gerados
+        run: |
+          git config user.name "build-mapa"
+          git config user.email "build-mapa@users.noreply.github.com"
+          git add mapa/index.html mapa/diagramas notebooks dcm/lab/code_bundles README.md
+          git diff --cached --quiet || git commit -m "Regenera mapa, diagramas e notebooks"
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: mapa}
+      - uses: actions/deploy-pages@v4

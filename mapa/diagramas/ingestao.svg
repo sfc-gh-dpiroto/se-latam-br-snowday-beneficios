@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1168 286" width="1168" height="286" font-family="Avenir Next, Seravek, Gill Sans, Segoe UI, sans-serif">
+<rect width="100%" height="100%" rx="16" fill="#F6F8F3"/>
+<text x="28" y="38" font-size="19" font-weight="600" fill="#1F3A2E">2. Ingestão</text>
+<path d="M258 161 C290 161, 290 161, 316 161" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M315 157 L322 161 L315 165" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M552 161 C584 161, 584 161, 610 161" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M609 157 L616 161 L609 165" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M846 161 C878 161, 878 107, 904 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M903 103 L910 107 L903 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M846 161 C878 161, 878 215, 904 215" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M903 211 L910 215 L903 219" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<rect x="28" y="118" width="230" height="86" rx="14" fill="#3F7A8C" stroke="#3F7A8C" stroke-width="1.8"/>
+<circle cx="50" cy="140" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="50" y="144" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="70" y="144" font-size="13.5" font-weight="600" fill="#FFFFFF">Explorar o bucket</text>
+<text x="70" y="163" font-size="11" fill="#FFFFFF" fill-opacity=".85">Stage + Directory Table</text>
+<rect x="322" y="118" width="230" height="86" rx="14" fill="#3F7A8C" stroke="#3F7A8C" stroke-width="1.8"/>
+<circle cx="344" cy="140" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="344" y="144" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="364" y="144" font-size="13.5" font-weight="600" fill="#FFFFFF">Inferir o schema</text>
+<text x="364" y="163" font-size="11" fill="#FFFFFF" fill-opacity=".85">INFER_SCHEMA + USING TEMPLATE</text>
+<rect x="616" y="118" width="230" height="86" rx="14" fill="#3F7A8C" stroke="#3F7A8C" stroke-width="1.8"/>
+<circle cx="638" cy="140" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="638" y="144" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="658" y="144" font-size="13.5" font-weight="600" fill="#FFFFFF">Carga em lote</text>
+<text x="658" y="163" font-size="11" fill="#FFFFFF" fill-opacity=".85">COPY INTO</text>
+<rect x="910" y="64" width="230" height="86" rx="14" fill="#3F7A8C" stroke="#3F7A8C" stroke-width="1.8"/>
+<circle cx="932" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="932" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="952" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Eventos do app em JSON</text>
+<text x="952" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Dados semi-estruturados</text>
+<text x="952" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">(VARIANT)</text>
+<rect x="910" y="172" width="230" height="86" rx="14" fill="#3F7A8C" stroke="#3F7A8C" stroke-width="1.8"/>
+<circle cx="932" cy="194" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="932" y="198" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="952" y="198" font-size="13.5" font-weight="600" fill="#FFFFFF">Ingestão contínua</text>
+<text x="952" y="217" font-size="11" fill="#FFFFFF" fill-opacity=".85">Task agendada sobre o stage</text>
+</svg>

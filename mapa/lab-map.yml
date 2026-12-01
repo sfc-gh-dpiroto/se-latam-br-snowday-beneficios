@@ -1,0 +1,1102 @@
+# Fonte única da verdade do Snowday VR Benefícios.
+# Daqui saem: o mapa HTML, um diagrama SVG por bloco, um notebook por bloco e os arquivos do code bundle.
+# Rode: .venv/bin/python scripts/build_mapa.py
+#
+# O lab é para uma pessoa, na própria conta trial: tudo vive no banco VR_LAB.
+#
+# Bloco (modulos):  id, nome, cor, notebook, descricao
+# Passo (nos):      id, modulo, trilha (aluno), titulo, feature, depende_de[], tempo_min,
+#                   objetivo, dica, vantagem, docs[] ({titulo, url})
+#                   sql:     SQL do passo.
+#                   python:  código Python do passo.
+#                   arquivo: nome do arquivo do code bundle de processamento gerado a partir do passo.
+#                   arquivos: arquivos do repositório que o passo usa (aparecem no mapa).
+#                   checkpoint: query que confirma que o passo deu certo.
+#                   consultas: SQL só para leitura (ex.: blocos de dashboard com {{ filter() }}).
+#                   opcional: true  -> não conta no progresso.
+#                   requer_ia: true -> usa funções de IA, bloqueadas em trial self-service sem cartão.
+
+meta:
+  titulo: "Snowday VR Benefícios"
+  subtitulo: "Da ingestão no bucket ao consumo com IA, na sua própria conta Snowflake"
+  versao: "1.0.0"
+
+modulos:
+  - id: conta
+    nome: "0. Sua conta"
+    cor: "#2F5D8A"
+    notebook: "00_conta.ipynb"
+    descricao: "A sua trial pronta para o lab: roles, banco, repositório do lab e o bucket com os dados."
+  - id: preparacao
+    nome: "1. Preparação"
+    cor: "#5E6B63"
+    notebook: "01_preparacao.ipynb"
+    descricao: "Seu ambiente: contexto de trabalho e a infraestrutura do seu banco declarada como código, com DCM."
+  - id: ingestao
+    nome: "2. Ingestão"
+    cor: "#3F7A8C"
+    notebook: "02_ingestao.ipynb"
+    descricao: "Do bucket para a camada bronze: arquivos Parquet e JSON, em lote e de forma contínua."
+  - id: processamento
+    nome: "3. Processamento"
+    cor: "#C08A2B"
+    notebook: "03_processamento.ipynb"
+    descricao: "Da bronze para a gold com Dynamic Tables e com o mesmo PySpark que você já usa, rodando no Snowflake."
+  - id: orquestracao
+    nome: "4. Orquestração"
+    cor: "#6E5A87"
+    notebook: "04_orquestracao.ipynb"
+    descricao: "O pipeline empacotado e agendado: code bundle, task graph do Pipeline Builder e monitoramento."
+  - id: governanca
+    nome: "5. Governança"
+    cor: "#A4493D"
+    notebook: "05_governanca.ipynb"
+    descricao: "Dados sensíveis protegidos por perfil: o analista e o executivo veem coisas diferentes na mesma tabela."
+  - id: consumo
+    nome: "6. Consumo de dados"
+    cor: "#5B7F3A"
+    notebook: "06_consumo.ipynb"
+    descricao: "Perguntas em português, agentes e relatórios publicados em dashboards do Workspace, todos sob as mesmas políticas."
+
+nos:
+  # ======================= 0. SUA CONTA =======================
+  - id: c_trial
+    modulo: conta
+    trilha: aluno
+    titulo: "Criar a sua conta trial"
+    feature: "Snowflake Trial (Enterprise)"
+    tempo_min: 5
+    objetivo: "Criar a conta onde você vai fazer o lab inteiro, sozinho e como administrador."
+    dica: "Escolha Enterprise, AWS e a região US West (Oregon), a mesma do bucket. Em trial self-service as funções de IA, os Cortex Agents e o Snowflake Intelligence vêm bloqueados: cadastre um cartão em Admin > Billing (os créditos grátis continuam valendo) ou peça uma trial de evento ao instrutor."
+    vantagem: "Conta pronta em minutos, sem infraestrutura, com US$ 400 de créditos."
+    sql: |
+      -- Confira a conta, a região e quem você é.
+      SELECT CURRENT_ACCOUNT(), CURRENT_REGION(), CURRENT_USER(), CURRENT_ROLE();
+    docs:
+      - {titulo: "Trial accounts", url: "https://docs.snowflake.com/en/user-guide/admin-trial-account"}
+
+  - id: c_conta
+    modulo: conta
+    trilha: aluno
+    titulo: "Roles, banco e recursos do lab"
+    feature: "RBAC + Resource Monitor + Compute Pool"
+    depende_de: [c_trial]
+    tempo_min: 5
+    objetivo: "Criar as três roles do lab, o banco VR_LAB e os recursos de conta que só o ACCOUNTADMIN cria."
+    dica: "LAB_ROLE é a dona de tudo no VR_LAB. LAB_ANALISTA e LAB_EXECUTIVO são perfis de negócio para o bloco de governança: as três são suas, e você troca entre elas com USE ROLE."
+    vantagem: "Menor privilégio desde o início: o ACCOUNTADMIN só cria o que é de conta, e o trabalho do dia a dia roda com uma role própria."
+    sql: |
+      USE ROLE ACCOUNTADMIN;
+      -- As roles do lab, todas concedidas a você.
+      CREATE ROLE IF NOT EXISTS LAB_ROLE COMMENT = 'Snowday VR: dona do banco VR_LAB';
+      CREATE ROLE IF NOT EXISTS LAB_ANALISTA COMMENT = 'Snowday VR: analista, vê só a carteira e PII parcial';
+      CREATE ROLE IF NOT EXISTS LAB_EXECUTIVO COMMENT = 'Snowday VR: executivo, vê tudo sem PII';
+      GRANT ROLE LAB_ROLE TO ROLE SYSADMIN;
+      GRANT ROLE LAB_ANALISTA TO ROLE SYSADMIN;
+      GRANT ROLE LAB_EXECUTIVO TO ROLE SYSADMIN;
+      SET eu = CURRENT_USER();
+      GRANT ROLE LAB_ROLE TO USER IDENTIFIER($eu);
+      GRANT ROLE LAB_ANALISTA TO USER IDENTIFIER($eu);
+      GRANT ROLE LAB_EXECUTIVO TO USER IDENTIFIER($eu);
+      -- O que a dona do lab pode fazer na conta.
+      GRANT CREATE WAREHOUSE, EXECUTE TASK, EXECUTE MANAGED TASK, APPLY MASKING POLICY ON ACCOUNT TO ROLE LAB_ROLE;
+      -- O banco do lab, de propriedade da LAB_ROLE.
+      CREATE DATABASE IF NOT EXISTS VR_LAB COMMENT = 'Snowday VR: banco do lab';
+      GRANT OWNERSHIP ON SCHEMA VR_LAB.PUBLIC TO ROLE LAB_ROLE COPY CURRENT GRANTS;
+      GRANT OWNERSHIP ON DATABASE VR_LAB TO ROLE LAB_ROLE COPY CURRENT GRANTS;
+      -- Warehouse de consumo dos perfis de negócio (dashboard, agente). Toda trial já tem o COMPUTE_WH.
+      GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_ROLE;
+      GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_ANALISTA;
+      GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_EXECUTIVO;
+      -- Compute pool dos notebooks e do code bundle Spark.
+      CREATE COMPUTE POOL IF NOT EXISTS CP_LAB
+        MIN_NODES = 1 MAX_NODES = 2 INSTANCE_FAMILY = CPU_X64_XS
+        AUTO_SUSPEND_SECS = 600 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE
+        COMMENT = 'Snowday VR: notebooks e code bundle';
+      GRANT USAGE, MONITOR ON COMPUTE POOL CP_LAB TO ROLE LAB_ROLE;
+      -- Teto de créditos: avisa em 80% e suspende os warehouses em 100%.
+      CREATE RESOURCE MONITOR IF NOT EXISTS RM_LAB
+        WITH CREDIT_QUOTA = 50
+        TRIGGERS ON 80 PERCENT DO NOTIFY
+                 ON 100 PERCENT DO SUSPEND;
+      ALTER ACCOUNT SET RESOURCE_MONITOR = RM_LAB;
+      -- Integração de e-mail do relatório agendado (passo opcional do bloco 6).
+      CREATE NOTIFICATION INTEGRATION IF NOT EXISTS VR_EMAIL TYPE = EMAIL ENABLED = TRUE;
+      GRANT USAGE ON INTEGRATION VR_EMAIL TO ROLE LAB_ROLE;
+    checkpoint: "SHOW GRANTS TO ROLE LAB_ROLE;"
+    docs:
+      - {titulo: "Controle de acesso", url: "https://docs.snowflake.com/en/user-guide/security-access-control-overview"}
+      - {titulo: "Resource monitors", url: "https://docs.snowflake.com/en/user-guide/resource-monitors"}
+
+  - id: c_repo
+    modulo: conta
+    trilha: aluno
+    titulo: "Repositório do lab"
+    feature: "Git Repository"
+    depende_de: [c_conta]
+    tempo_min: 5
+    objetivo: "Ligar a conta ao repositório do lab no GitHub: as definições do DCM, os scripts e os documentos passam a ser lidos direto de lá."
+    dica: "Antes de rodar, troque <ORGANIZACAO> em repo_url pelo endereço que o instrutor passar. Repositório público não precisa de segredo; para um privado, crie um SECRET com um token do GitHub e passe em GIT_CREDENTIALS. Depois de um push, rode ALTER GIT REPOSITORY ... FETCH."
+    vantagem: "Uma cópia versionada dos arquivos do lab dentro da conta, sem copiar e colar e sem instalar nada."
+    sql: |
+      USE ROLE ACCOUNTADMIN;
+      -- Libera a conta para ler repositórios do GitHub.
+      CREATE API INTEGRATION IF NOT EXISTS GIT_LAB
+        API_PROVIDER = git_https_api
+        API_ALLOWED_PREFIXES = ('https://github.com/')
+        ENABLED = TRUE
+        COMMENT = 'Snowday VR: leitura do repositório do lab';
+      GRANT USAGE ON INTEGRATION GIT_LAB TO ROLE LAB_ROLE;
+      USE ROLE LAB_ROLE;
+      CREATE SCHEMA IF NOT EXISTS VR_LAB.GIT COMMENT = 'Repositório do lab';
+      -- Endereço do repositório do lab.
+      SET repo_url = 'https://github.com/<ORGANIZACAO>/snowday-vr.git';  -- troque pelo endereço que o instrutor passar
+      EXECUTE IMMEDIATE 'CREATE GIT REPOSITORY IF NOT EXISTS VR_LAB.GIT.SNOWDAY API_INTEGRATION = GIT_LAB ORIGIN = ''' || $repo_url || '''';
+      ALTER GIT REPOSITORY VR_LAB.GIT.SNOWDAY FETCH;
+    checkpoint: "LIST @VR_LAB.GIT.SNOWDAY/branches/main/dcm/lab/;"
+    docs:
+      - {titulo: "Git integration", url: "https://docs.snowflake.com/en/developer-guide/git/git-overview"}
+
+  - id: c_s3
+    modulo: conta
+    trilha: aluno
+    titulo: "O bucket com os dados"
+    feature: "Storage Integration (S3) + stage externo"
+    depende_de: [c_repo]
+    tempo_min: 10
+    objetivo: "Ligar a sua conta ao bucket S3 onde o gerador do instrutor grava os dados, uma pasta por tabela e horário de ingestão."
+    dica: "Depois do DESC INTEGRATION, envie ao instrutor STORAGE_AWS_IAM_USER_ARN e STORAGE_AWS_EXTERNAL_ID: ele inclui os dois na trust policy da role na AWS. Até isso acontecer, o LIST falha com 'not authorized to perform: sts:AssumeRole'. Sem tempo para esperar? Use o plano B logo abaixo."
+    vantagem: "Credencial da nuvem fora do código: o stage lê o bucket pela integração, sem chave de acesso."
+    sql: |
+      USE ROLE ACCOUNTADMIN;
+      -- A ponte com o bucket: a conta assume a IAM role do lab, sem chave de acesso no código.
+      CREATE STORAGE INTEGRATION IF NOT EXISTS VR_S3
+        TYPE = EXTERNAL_STAGE
+        STORAGE_PROVIDER = 'S3'
+        ENABLED = TRUE
+        STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::484577546576:role/dpc-piroto-role'
+        STORAGE_ALLOWED_LOCATIONS = ('s3://dpc-oregon/snowday/VR/')
+        COMMENT = 'Snowday VR: bucket do lab';
+      GRANT USAGE ON INTEGRATION VR_S3 TO ROLE LAB_ROLE;
+      -- Envie STORAGE_AWS_IAM_USER_ARN e STORAGE_AWS_EXTERNAL_ID ao instrutor.
+      DESC INTEGRATION VR_S3;
+      USE ROLE LAB_ROLE;
+      CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
+      -- O bucket: <tabela>/<AAAA-MM-DD>/<HH-MI-SS>/.
+      CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_VR
+        URL = 's3://dpc-oregon/snowday/VR/'
+        STORAGE_INTEGRATION = VR_S3
+        DIRECTORY = (ENABLE = TRUE)
+        COMMENT = 'Bucket S3 do lab';
+    checkpoint: "LIST @VR_LAB.RAW.STG_VR/empresas/;"
+    docs:
+      - {titulo: "Storage integration para S3", url: "https://docs.snowflake.com/en/user-guide/data-load-s3-config-storage-integration"}
+
+  - id: c_s3_b
+    modulo: conta
+    trilha: aluno
+    opcional: true
+    titulo: "Plano B: dados gerados na sua conta"
+    feature: "Stage interno + stored procedure"
+    depende_de: [c_repo]
+    tempo_min: 5
+    objetivo: "Só se o bucket não liberar a tempo: gerar os mesmos dados dentro da sua conta, num stage interno com o mesmo nome e a mesma estrutura de pastas."
+    dica: "Rode este passo em vez do anterior, nunca os dois. O resto do lab funciona igual: o stage continua VR_LAB.RAW.STG_VR. Para simular dados chegando, o passo de ingestão contínua grava um lote novo com a procedure."
+    vantagem: "O lab não depende de nada fora da conta: a mesma procedure que alimenta o bucket roda aqui."
+    sql: |
+      USE ROLE LAB_ROLE;
+      CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
+      -- Stage interno no lugar do bucket.
+      CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_VR
+        DIRECTORY = (ENABLE = TRUE)
+        ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE')
+        COMMENT = 'Plano B: dados gerados na própria conta';
+      -- A procedure do gerador, lida do repositório.
+      EXECUTE IMMEDIATE FROM @VR_LAB.GIT.SNOWDAY/branches/main/ingestao/sql/gerar_lote.sql
+        USING (schema => 'VR_LAB.RAW', stage => 'VR_LAB.RAW.STG_VR');
+      -- Histórico: 12 meses fechados e o mês corrente (cerca de 30 segundos).
+      USE WAREHOUSE COMPUTE_WH;
+      CALL VR_LAB.RAW.GERAR_LOTE(CURRENT_TIMESTAMP()::TIMESTAMP_NTZ, 'seed', 600000, NULL);
+      ALTER STAGE VR_LAB.RAW.STG_VR REFRESH;
+    checkpoint: "SELECT tabela, pasta, linhas FROM VR_LAB.RAW.LOTES ORDER BY ingerido_em DESC;"
+
+  - id: c_raw
+    modulo: conta
+    trilha: aluno
+    titulo: "Documentos e formatos de arquivo"
+    feature: "Stage interno + File Formats"
+    depende_de: [c_s3]
+    tempo_min: 3
+    objetivo: "Copiar os PDFs de regras do repositório para um stage interno e criar os formatos de arquivo e a tabela de categorias de MCC."
+    dica: "AI_PARSE_DOCUMENT exige stage interno com criptografia SSE, por isso os PDFs não ficam no bucket."
+    vantagem: "Tudo o que os próximos blocos leem fica num só schema, o RAW."
+    sql: |
+      USE ROLE LAB_ROLE;
+      CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
+      CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_DOCS
+        DIRECTORY = (ENABLE = TRUE)
+        ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE')
+        COMMENT = 'PDFs de regras e contratos';
+      COPY FILES INTO @VR_LAB.RAW.STG_DOCS
+        FROM @VR_LAB.GIT.SNOWDAY/branches/main/dados/docs/;
+      ALTER STAGE VR_LAB.RAW.STG_DOCS REFRESH;
+      CREATE FILE FORMAT IF NOT EXISTS VR_LAB.RAW.FF_PARQUET TYPE = PARQUET USE_VECTORIZED_SCANNER = TRUE;
+      CREATE FILE FORMAT IF NOT EXISTS VR_LAB.RAW.FF_JSON TYPE = JSON STRIP_OUTER_ARRAY = TRUE;
+      -- Categoria de negócio de cada MCC (código do tipo de estabelecimento).
+      CREATE OR REPLACE VIEW VR_LAB.RAW.MCC_CATEGORIAS AS
+        SELECT column1::STRING AS mcc, column2::STRING AS categoria, column3::STRING AS descricao
+          FROM VALUES
+            ('5812', 'Restaurante',  'Restaurantes'),
+            ('5814', 'Restaurante',  'Lanchonetes e fast food'),
+            ('5411', 'Supermercado', 'Supermercados'),
+            ('5462', 'Padaria',      'Padarias e confeitarias'),
+            ('5912', 'Farmácia',     'Drogarias e farmácias'),
+            ('4121', 'Mobilidade',   'Táxi e aplicativos de transporte'),
+            ('5499', 'Mercearia',    'Mercearias e hortifrúti');
+    checkpoint: "SELECT RELATIVE_PATH, SIZE FROM DIRECTORY(@VR_LAB.RAW.STG_DOCS);"
+
+  # ======================= 1. PREPARAÇÃO =======================
+  - id: a_login
+    modulo: preparacao
+    trilha: aluno
+    titulo: "Contexto de trabalho"
+    feature: "Snowsight Workspaces"
+    depende_de: [c_raw]
+    tempo_min: 3
+    objetivo: "Definir role, warehouse e banco de trabalho do lab."
+    dica: "Ao abrir cada notebook, escolha o compute pool CP_LAB. O seu warehouse WH_LAB, sempre X-Small, nasce no DEPLOY do projeto DCM; até lá, use o COMPUTE_WH."
+    vantagem: "Você trabalha com a role do lab, não com o ACCOUNTADMIN: o que vale para produção vale aqui."
+    sql: |
+      -- A role dona dos objetos do lab.
+      USE ROLE LAB_ROLE;
+      -- Só a role escolhida vale na sessão (importante no bloco de governança).
+      USE SECONDARY ROLES NONE;
+      -- Até o DCM criar o WH_LAB, use o warehouse da trial.
+      USE WAREHOUSE COMPUTE_WH;
+      USE DATABASE VR_LAB;
+    checkpoint: "SELECT CURRENT_USER(), CURRENT_ROLE(), CURRENT_WAREHOUSE(), CURRENT_DATABASE();"
+
+  - id: a_dcm_plan
+    modulo: preparacao
+    trilha: aluno
+    arquivos: [dcm/lab/manifest.yml, dcm/lab/sources/definitions/warehouse.sql, dcm/lab/sources/definitions/schemas.sql, dcm/lab/sources/definitions/bronze.sql, dcm/lab/sources/definitions/silver.sql, dcm/lab/sources/definitions/gold.sql, dcm/lab/sources/definitions/governanca.sql, dcm/lab/sources/definitions/acessos.sql, dcm/lab/sources/definitions/pipeline.yml]
+    titulo: "Seu projeto DCM: PLAN"
+    feature: "DCM Projects"
+    depende_de: [a_login]
+    tempo_min: 10
+    objetivo: "Declarar o seu warehouse X-Small, os schemas, as tabelas, os acessos e o pipeline do seu banco, e ver o plano."
+    dica: "PLAN é só leitura: mostra o que seria criado, alterado ou removido. Abra a pasta dcm/lab/ do repositório para ver as definições."
+    vantagem: "Infraestrutura como código nativa, sem Terraform nem estado guardado fora do Snowflake."
+    sql: |
+      -- O projeto DCM fica no schema ADMIN, que você cria e passa a ser dono.
+      CREATE SCHEMA IF NOT EXISTS VR_LAB.ADMIN;
+      CREATE DCM PROJECT IF NOT EXISTS VR_LAB.ADMIN.LAB;
+      -- Planeja a partir das definições do repositório (pasta dcm/lab/).
+      EXECUTE DCM PROJECT VR_LAB.ADMIN.LAB
+        PLAN
+        FROM '@VR_LAB.GIT.SNOWDAY/branches/main/dcm/lab/';
+    docs:
+      - {titulo: "DCM Projects", url: "https://docs.snowflake.com/en/user-guide/dcm-projects/dcm-projects-overview"}
+
+  - id: a_dcm_deploy
+    modulo: preparacao
+    trilha: aluno
+    arquivos: [dcm/lab/manifest.yml]
+    titulo: "DEPLOY e evolução"
+    feature: "DCM Projects"
+    depende_de: [a_dcm_plan]
+    tempo_min: 10
+    objetivo: "Aplicar o projeto e ver o histórico de deploys."
+    dica: "Mudança declarativa: você escreve o estado final e o DCM calcula o ALTER necessário. Rodar o mesmo DEPLOY de novo não muda nada. Para nomear um deploy use DEPLOY AS \"nome\", mas o nome não pode se repetir no mesmo projeto."
+    vantagem: "Menos erro humano ao promover de DEV para PRD. O warehouse nasce do código, sempre no tamanho XS que o projeto fixa."
+    sql: |
+      EXECUTE DCM PROJECT VR_LAB.ADMIN.LAB
+        DEPLOY
+        FROM '@VR_LAB.GIT.SNOWDAY/branches/main/dcm/lab/';
+      -- Cada deploy fica registrado com número e alias.
+      SHOW DEPLOYMENTS IN DCM PROJECT VR_LAB.ADMIN.LAB;
+      -- A partir daqui, o seu warehouse X-Small.
+      USE WAREHOUSE WH_LAB;
+    checkpoint: "SHOW WAREHOUSES LIKE 'WH_LAB';"
+
+  # ======================= 2. INGESTÃO =======================
+  - id: a_stage
+    modulo: ingestao
+    trilha: aluno
+    titulo: "Explorar o bucket"
+    feature: "Stage + Directory Table"
+    depende_de: [a_dcm_deploy]
+    tempo_min: 5
+    objetivo: "Ver os arquivos que já chegaram ao bucket, sem carregar nada."
+    dica: "Cada ingestão grava uma pasta nova em <tabela>/<AAAA-MM-DD>/<HH-MI-SS>/. O REFRESH atualiza a directory table com o que chegou desde a última leitura."
+    vantagem: "Você lê o bucket direto, sem ETL intermediário."
+    sql: |
+      -- Cada ingestão grava uma pasta <tabela>/<AAAA-MM-DD>/<HH-MI-SS>/.
+      ALTER STAGE VR_LAB.RAW.STG_VR REFRESH;
+      SELECT SPLIT_PART(RELATIVE_PATH, '/', 1) AS tabela,
+             COUNT(DISTINCT SPLIT_PART(RELATIVE_PATH, '/', 2) || '/' || SPLIT_PART(RELATIVE_PATH, '/', 3)) AS ingestoes,
+             COUNT(*) AS arquivos,
+             ROUND(SUM(SIZE) / 1e6, 1) AS mb,
+             MAX(LAST_MODIFIED) AS ultima
+        FROM DIRECTORY(@VR_LAB.RAW.STG_VR)
+       GROUP BY 1
+       ORDER BY 1;
+      LIST @VR_LAB.RAW.STG_VR/transacoes/;
+    docs:
+      - {titulo: "CREATE STAGE", url: "https://docs.snowflake.com/en/sql-reference/sql/create-stage"}
+
+  - id: a_infer
+    modulo: ingestao
+    trilha: aluno
+    titulo: "Inferir o schema"
+    feature: "INFER_SCHEMA + USING TEMPLATE"
+    depende_de: [a_stage]
+    tempo_min: 5
+    objetivo: "Criar a tabela bronze de transações a partir do schema detectado nos arquivos Parquet."
+    dica: "Com ENABLE_SCHEMA_EVOLUTION, uma coluna nova no arquivo vira coluna nova na tabela."
+    vantagem: "Nenhum DDL escrito à mão, e a tabela acompanha mudanças no arquivo."
+    sql: |
+      -- Colunas e tipos detectados nos arquivos.
+      SELECT COLUMN_NAME, TYPE, NULLABLE
+        FROM TABLE(INFER_SCHEMA(
+          LOCATION => '@VR_LAB.RAW.STG_VR/transacoes/',
+          FILE_FORMAT => 'VR_LAB.RAW.FF_PARQUET',
+          IGNORE_CASE => TRUE));
+      -- Cria a tabela bronze com exatamente essas colunas.
+      CREATE TABLE IF NOT EXISTS VR_LAB.BRONZE.TRANSACOES
+        USING TEMPLATE (
+          SELECT ARRAY_AGG(OBJECT_CONSTRUCT('COLUMN_NAME', COLUMN_NAME, 'TYPE', TYPE, 'NULLABLE', NULLABLE))
+                 WITHIN GROUP (ORDER BY ORDER_ID)
+            FROM TABLE(INFER_SCHEMA(
+              LOCATION => '@VR_LAB.RAW.STG_VR/transacoes/',
+              FILE_FORMAT => 'VR_LAB.RAW.FF_PARQUET',
+              IGNORE_CASE => TRUE)))
+        ENABLE_SCHEMA_EVOLUTION = TRUE
+        CHANGE_TRACKING = TRUE;
+    checkpoint: "DESC TABLE VR_LAB.BRONZE.TRANSACOES;"
+    docs:
+      - {titulo: "INFER_SCHEMA", url: "https://docs.snowflake.com/en/sql-reference/functions/infer_schema"}
+
+  - id: a_copy
+    modulo: ingestao
+    trilha: aluno
+    arquivos: [dcm/lab/sources/definitions/bronze.sql]
+    titulo: "Carga em lote"
+    feature: "COPY INTO"
+    depende_de: [a_infer]
+    tempo_min: 10
+    objetivo: "Carregar o histórico de transações e as dimensões na bronze."
+    dica: "O COPY lembra dos arquivos já carregados por 64 dias: rodar de novo não duplica dados."
+    vantagem: "Carga paralela e idempotente, cobrada só pelo tempo de warehouse."
+    sql: |
+      -- Histórico de transações, mapeando colunas pelo nome.
+      COPY INTO VR_LAB.BRONZE.TRANSACOES
+        FROM @VR_LAB.RAW.STG_VR/transacoes/
+        FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
+        MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE
+        ON_ERROR = ABORT_STATEMENT;
+      -- As dimensões seguem o mesmo padrão, nas tabelas que o seu DCM declarou.
+      COPY INTO VR_LAB.BRONZE.EMPRESAS
+        FROM @VR_LAB.RAW.STG_VR/empresas/
+        FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
+        MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
+      COPY INTO VR_LAB.BRONZE.ESTABELECIMENTOS
+        FROM @VR_LAB.RAW.STG_VR/estabelecimentos/
+        FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
+        MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
+      COPY INTO VR_LAB.BRONZE.BENEFICIARIOS
+        FROM @VR_LAB.RAW.STG_VR/beneficiarios/
+        FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
+        MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
+      COPY INTO VR_LAB.BRONZE.RECARGAS
+        FROM @VR_LAB.RAW.STG_VR/recargas/
+        FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
+        MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
+      COPY INTO VR_LAB.BRONZE.RECLAMACOES
+        FROM @VR_LAB.RAW.STG_VR/reclamacoes/
+        FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
+        MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
+    checkpoint: "SELECT COUNT(*) AS linhas, MIN(dt) AS de, MAX(dt) AS ate FROM VR_LAB.BRONZE.TRANSACOES;"
+    docs:
+      - {titulo: "COPY INTO <table>", url: "https://docs.snowflake.com/en/sql-reference/sql/copy-into-table"}
+
+  - id: a_json
+    modulo: ingestao
+    trilha: aluno
+    titulo: "Eventos do app em JSON"
+    feature: "Dados semi-estruturados (VARIANT)"
+    depende_de: [a_copy]
+    tempo_min: 5
+    objetivo: "Carregar os eventos do app VR em JSON e consultar campos aninhados."
+    dica: "payload:dispositivo.so::STRING lê o JSON aninhado sem parser nem schema prévio."
+    vantagem: "Esquema flexível, consultável com SQL comum."
+    sql: |
+      -- Os eventos chegam como JSON e ficam numa coluna VARIANT.
+      COPY INTO VR_LAB.BRONZE.EVENTOS_APP (payload, arquivo)
+        FROM (SELECT $1, METADATA$FILENAME FROM @VR_LAB.RAW.STG_VR/eventos_app/)
+        FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_JSON');
+      -- Notação de caminho lê campos aninhados.
+      SELECT payload:tipo::STRING AS evento,
+             payload:dispositivo.so::STRING AS sistema,
+             COUNT(*) AS qtd
+        FROM VR_LAB.BRONZE.EVENTOS_APP
+       GROUP BY ALL
+       ORDER BY qtd DESC;
+    docs:
+      - {titulo: "Semi-structured data", url: "https://docs.snowflake.com/en/user-guide/semistructured-intro"}
+
+  - id: a_continuo
+    modulo: ingestao
+    trilha: aluno
+    titulo: "Ingestão contínua"
+    feature: "Task agendada sobre o stage"
+    depende_de: [a_copy]
+    tempo_min: 10
+    objetivo: "Carregar sozinho cada lote novo que chegar ao bucket."
+    dica: "O gerador grava uma pasta nova a cada lote (o loop do instrutor, ou a procedure no plano B). Rode o checkpoint e veja os arquivos novos em COPY_HISTORY. A EXECUTE TASK roda na hora, sem esperar os 5 minutos."
+    vantagem: "Ingestão automática, sem orquestrador externo."
+    sql: |
+      -- Plano B (sem bucket): grave você mesmo um lote novo. Com o bucket, o gerador do instrutor já grava.
+      EXECUTE IMMEDIATE $$
+      BEGIN
+        IF (EXISTS (SELECT 1 FROM VR_LAB.INFORMATION_SCHEMA.PROCEDURES
+                     WHERE procedure_schema = 'RAW' AND procedure_name = 'GERAR_LOTE')) THEN
+          CALL VR_LAB.RAW.GERAR_LOTE(CURRENT_TIMESTAMP()::TIMESTAMP_NTZ, 'lote', 2000, NULL);
+          ALTER STAGE VR_LAB.RAW.STG_VR REFRESH;
+        END IF;
+      END;
+      $$;
+      -- A cada 5 minutos, carrega as pastas novas de transacoes/. O COPY ignora o que já carregou.
+      CREATE OR REPLACE TASK VR_LAB.BRONZE.TSK_INGESTAO_CONTINUA
+        WAREHOUSE = WH_LAB
+        SCHEDULE = '5 MINUTE'
+      AS
+        COPY INTO VR_LAB.BRONZE.TRANSACOES
+          FROM @VR_LAB.RAW.STG_VR/transacoes/
+          FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
+          MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
+      -- Tasks nascem suspensas.
+      ALTER TASK VR_LAB.BRONZE.TSK_INGESTAO_CONTINUA RESUME;
+      -- Uma execução imediata, para não esperar o agendamento.
+      EXECUTE TASK VR_LAB.BRONZE.TSK_INGESTAO_CONTINUA;
+    checkpoint: "SELECT FILE_NAME, ROW_COUNT, LAST_LOAD_TIME FROM TABLE(VR_LAB.INFORMATION_SCHEMA.COPY_HISTORY(TABLE_NAME => 'VR_LAB.BRONZE.TRANSACOES', START_TIME => DATEADD(hour, -2, CURRENT_TIMESTAMP()))) ORDER BY LAST_LOAD_TIME DESC;"
+    docs:
+      - {titulo: "Tasks", url: "https://docs.snowflake.com/en/user-guide/tasks-intro"}
+
+  # ======================= 3. PROCESSAMENTO =======================
+  # Cada passo deste bloco é também um arquivo do code bundle (campo arquivo), executado pelo task graph.
+  - id: a_bronze
+    modulo: processamento
+    trilha: aluno
+    arquivos: [dcm/lab/code_bundles/transformacoes/bronze.sql]
+    titulo: "Bronze: carga incremental"
+    feature: "COPY INTO em script SQL"
+    depende_de: [a_copy]
+    tempo_min: 5
+    arquivo: bronze.sql
+    objetivo: "Carregar na bronze os lotes novos que chegaram ao bucket. Este passo é o arquivo bronze.sql, a primeira camada do pipeline."
+    dica: "O COPY lembra dos arquivos já carregados: rodar de novo só traz as pastas novas, sem duplicar dados. No task graph, o mesmo arquivo roda com EXECUTE IMMEDIATE FROM."
+    vantagem: "A mesma carga roda no notebook, à mão, e no pipeline, agendada."
+    sql: |
+      -- Pastas novas de transações. O COPY ignora os arquivos já carregados.
+      COPY INTO VR_LAB.BRONZE.TRANSACOES
+        FROM @VR_LAB.RAW.STG_VR/transacoes/
+        FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
+        MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
+    checkpoint: "SELECT COUNT(*) AS linhas, MAX(dt) AS ultimo_dia FROM VR_LAB.BRONZE.TRANSACOES;"
+
+  - id: a_silver
+    modulo: processamento
+    trilha: aluno
+    arquivos: [dcm/lab/code_bundles/transformacoes/silver.py, dcm/lab/sources/definitions/silver.sql]
+    titulo: "Silver com Snowpark"
+    feature: "Snowpark Python (DataFrames)"
+    depende_de: [a_bronze]
+    tempo_min: 20
+    arquivo: silver.py
+    objetivo: "Limpar e enriquecer as transações com Snowpark: valor numérico, tipos corretos, sem duplicados, com estabelecimento, categoria do MCC e gasto acumulado do beneficiário no mês."
+    dica: "O DataFrame do Snowpark é preguiçoso: nada roda até o save_as_table, e aí tudo vira um único SQL executado no seu warehouse. TRY_TO_NUMBER devolve NULL para 'N/D', e essas linhas saem da silver."
+    vantagem: "Transformação em Python sem tirar dado do Snowflake e sem cluster: escala com o warehouse."
+    python: |
+      # Snowpark: DataFrames em Python executados como SQL no seu warehouse.
+      from snowflake.snowpark.context import get_active_session
+      from snowflake.snowpark import functions as F
+      from snowflake.snowpark import Window
+      from snowflake.snowpark.types import DecimalType
+
+      session = get_active_session()
+      db = "VR_LAB"
+
+      # 1. Limpeza: valor vira NUMBER(18,2) (nunca FLOAT), datas tipadas, inválidos fora.
+      bronze = session.table(f"{db}.BRONZE.TRANSACOES")
+      limpa = (bronze
+               .with_column("VALOR_NUM", F.sql_expr("TRY_TO_NUMBER(valor, 18, 2)"))
+               .filter(F.col("VALOR_NUM").is_not_null())
+               .select("TRANSACAO_ID", "CARTAO_ID", "BENEFICIARIO_ID", "EMPRESA_ID", "ESTABELECIMENTO_ID", "PRODUTO",
+                       F.col("VALOR_NUM").alias("VALOR"), "MCC",
+                       F.sql_expr("TRY_TO_TIMESTAMP_NTZ(ts)").alias("TS"),
+                       F.sql_expr("TRY_TO_DATE(dt)").alias("DT")))
+
+      # 2. Duplicados: fica a versão mais recente de cada transação.
+      ultima = Window.partition_by("TRANSACAO_ID").order_by(F.col("TS").desc())
+      limpa = limpa.with_column("RN", F.row_number().over(ultima)).filter(F.col("RN") == 1).drop("RN")
+
+      # TRUNCATE + append: a tabela declarada no DCM não é recriada, então grants e políticas continuam.
+      session.sql(f"TRUNCATE TABLE {db}.SILVER.TRANSACOES").collect()
+      limpa.write.mode("append").save_as_table(f"{db}.SILVER.TRANSACOES", column_order="name")
+
+      # 3. Enriquecimento: estabelecimento, categoria do MCC e gasto acumulado do beneficiário no mês.
+      trx = session.table(f"{db}.SILVER.TRANSACOES")
+      estab = session.table(f"{db}.BRONZE.ESTABELECIMENTOS").select("ESTABELECIMENTO_ID", "NOME_FANTASIA", "CIDADE", "UF")
+      mcc = session.table("VR_LAB.RAW.MCC_CATEGORIAS").select("MCC", "CATEGORIA")
+      mes = Window.partition_by("BENEFICIARIO_ID", F.date_trunc("month", F.col("DT"))) \
+                  .order_by("TS", "TRANSACAO_ID") \
+                  .rows_between(Window.UNBOUNDED_PRECEDING, Window.CURRENT_ROW)
+      enriq = (trx.join(estab, on="ESTABELECIMENTO_ID", how="left")
+                  .join(mcc, on="MCC", how="left")
+                  .with_column("GASTO_ACUMULADO_MES", F.sum("VALOR").over(mes).cast(DecimalType(18, 2))))
+
+      session.sql(f"TRUNCATE TABLE {db}.SILVER.TRANSACOES_ENRIQ").collect()
+      enriq.write.mode("append").save_as_table(f"{db}.SILVER.TRANSACOES_ENRIQ", column_order="name")
+      print("silver:", session.table(f"{db}.SILVER.TRANSACOES").count(), "transações,",
+            session.table(f"{db}.SILVER.TRANSACOES_ENRIQ").count(), "enriquecidas")
+    checkpoint: "SELECT (SELECT COUNT(*) FROM VR_LAB.BRONZE.TRANSACOES) AS bronze, (SELECT COUNT(*) FROM VR_LAB.SILVER.TRANSACOES) AS silver, (SELECT COUNT(*) FROM VR_LAB.SILVER.TRANSACOES_ENRIQ) AS enriquecida;"
+    docs:
+      - {titulo: "Snowpark Python: DataFrames", url: "https://docs.snowflake.com/en/developer-guide/snowpark/python/working-with-dataframes"}
+
+  - id: a_gold_spark
+    modulo: processamento
+    trilha: aluno
+    arquivos: [dcm/lab/code_bundles/transformacoes/gold_spark.ipynb, dcm/lab/sources/definitions/gold.sql]
+    titulo: "Gold com Spark"
+    feature: "Snowpark Connect for Apache Spark"
+    depende_de: [a_silver]
+    tempo_min: 20
+    arquivo: gold_spark.ipynb
+    objetivo: "Gerar a gold com PySpark: gasto por empresa, categoria e mês, ticket médio e saldo não utilizado."
+    dica: "É a mesma API PySpark (groupBy, agg, join). Não há cluster: o Snowflake executa. Cast explícito para DECIMAL(18,2) antes de gravar: dinheiro não vai como double."
+    vantagem: "Código Spark existente roda sem reescrita e sem cluster para gerenciar."
+    python: |
+      # Inicia uma sessão Spark que executa no Snowflake (Snowpark Connect).
+      from snowflake.snowpark_connect import init_spark_session
+      from pyspark.sql import functions as F
+
+      spark = init_spark_session()
+      db = "VR_LAB"
+
+      silver = spark.table(f"{db}.SILVER.TRANSACOES_ENRIQ")
+      recargas = spark.table(f"{db}.BRONZE.RECARGAS")
+
+      # Gasto por empresa, categoria e mês.
+      gasto = (silver.groupBy("empresa_id", "categoria", F.date_trunc("month", "dt").cast("date").alias("mes"))
+                     .agg(F.sum("valor").cast("decimal(18,2)").alias("gasto"),
+                          F.count("*").alias("transacoes"))
+                     .withColumn("ticket_medio", (F.col("gasto") / F.col("transacoes")).cast("decimal(18,2)")))
+      # TRUNCATE + append: grants e políticas da tabela continuam valendo.
+      spark.sql(f"TRUNCATE TABLE {db}.GOLD.GASTO_MENSAL")
+      gasto.select("empresa_id", "categoria", "mes", "gasto", "transacoes", "ticket_medio") \
+           .write.mode("append").saveAsTable(f"{db}.GOLD.GASTO_MENSAL")
+
+      # Saldo não utilizado: crédito recebido no mês menos o que foi gasto.
+      credito = (recargas.groupBy("empresa_id", F.date_trunc("month", "dt").cast("date").alias("mes"))
+                         .agg(F.sum("valor").cast("decimal(18,2)").alias("credito")))
+      gasto_emp = gasto.groupBy("empresa_id", "mes").agg(F.sum("gasto").cast("decimal(18,2)").alias("gasto"))
+      saldo = (credito.join(gasto_emp, ["empresa_id", "mes"], "left")
+                      .withColumn("gasto", F.coalesce(F.col("gasto"), F.lit(0)).cast("decimal(18,2)"))
+                      .withColumn("saldo_nao_utilizado", (F.col("credito") - F.col("gasto")).cast("decimal(18,2)")))
+      spark.sql(f"TRUNCATE TABLE {db}.GOLD.SALDO_MENSAL")
+      saldo.select("empresa_id", "mes", "credito", "gasto", "saldo_nao_utilizado") \
+           .write.mode("append").saveAsTable(f"{db}.GOLD.SALDO_MENSAL")
+      print("gold Spark:", spark.table(f"{db}.GOLD.GASTO_MENSAL").count(), "linhas de gasto mensal")
+    checkpoint: "SELECT * FROM VR_LAB.GOLD.GASTO_MENSAL ORDER BY mes DESC, gasto DESC LIMIT 10;"
+    docs:
+      - {titulo: "Snowpark Connect: tutorial", url: "https://docs.snowflake.com/en/developer-guide/snowpark-connect/snowpark-connect-tutorial"}
+
+  - id: a_gold_dt
+    modulo: processamento
+    trilha: aluno
+    arquivos: [dcm/lab/code_bundles/transformacoes/gold_dt.sql]
+    titulo: "Gold com Dynamic Tables"
+    feature: "Dynamic Tables"
+    depende_de: [a_gold_spark]
+    tempo_min: 10
+    arquivo: gold_dt.sql
+    objetivo: "Criar as dynamic tables de relatório sobre a gold do Spark: tendência mensal, gasto por categoria e saldo por empresa."
+    dica: "TARGET_LAG = DOWNSTREAM: a tabela atualiza quando o pipeline pede (ALTER ... REFRESH no final deste arquivo), sem agenda própria. IF NOT EXISTS mantém as políticas que você aplicar no bloco de governança."
+    vantagem: "A métrica é calculada uma vez, de forma declarativa e incremental, e o relatório só lê o resultado pronto."
+    sql: |
+      CREATE DYNAMIC TABLE IF NOT EXISTS VR_LAB.GOLD.DT_TENDENCIA_MENSAL
+        TARGET_LAG = DOWNSTREAM
+        WAREHOUSE = WH_LAB
+      AS
+        SELECT mes, empresa_id,
+               SUM(gasto)::NUMBER(18,2) AS gasto,
+               SUM(transacoes) AS transacoes
+          FROM VR_LAB.GOLD.GASTO_MENSAL
+         GROUP BY mes, empresa_id;
+      CREATE DYNAMIC TABLE IF NOT EXISTS VR_LAB.GOLD.DT_GASTO_CATEGORIA
+        TARGET_LAG = DOWNSTREAM
+        WAREHOUSE = WH_LAB
+      AS
+        SELECT mes, empresa_id, categoria,
+               SUM(gasto)::NUMBER(18,2) AS gasto
+          FROM VR_LAB.GOLD.GASTO_MENSAL
+         GROUP BY mes, empresa_id, categoria;
+      CREATE DYNAMIC TABLE IF NOT EXISTS VR_LAB.GOLD.DT_SALDO_EMPRESA
+        TARGET_LAG = DOWNSTREAM
+        WAREHOUSE = WH_LAB
+      AS
+        SELECT mes, empresa_id, credito, gasto, saldo_nao_utilizado
+          FROM VR_LAB.GOLD.SALDO_MENSAL;
+      -- Atualiza agora, com o que o Spark acabou de gravar.
+      ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL REFRESH;
+      ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA REFRESH;
+      ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA REFRESH;
+    checkpoint: "SELECT NAME, TARGET_LAG_TYPE, LAST_COMPLETED_REFRESH_STATE, SCHEDULING_STATE:state::STRING AS estado FROM TABLE(VR_LAB.INFORMATION_SCHEMA.DYNAMIC_TABLES()) WHERE NAME LIKE 'DT_%';"
+    docs:
+      - {titulo: "Dynamic tables", url: "https://docs.snowflake.com/en/user-guide/dynamic-tables-about"}
+
+  # ======================= 4. ORQUESTRAÇÃO =======================
+  - id: a_bundle
+    modulo: orquestracao
+    trilha: aluno
+    arquivos: [dcm/lab/code_bundles/transformacoes/]
+    titulo: "Executar o code bundle"
+    feature: "Code Bundle"
+    depende_de: [a_gold_dt]
+    tempo_min: 10
+    objetivo: "Rodar a camada gold do Spark como artefato versionado, fora do editor."
+    dica: "O bundle CB_TRANSFORMACOES veio no seu deploy do DCM, a partir da pasta code_bundles/transformacoes/ do repositório, com um arquivo por camada. A primeira execução espera o compute pool ligar (uns 3 minutos)."
+    vantagem: "Os scripts deixam de ser arquivos soltos e viram uma unidade versionada com histórico de execuções."
+    sql: |
+      -- O bundle e suas versões.
+      SHOW CODE BUNDLES IN SCHEMA VR_LAB.ADMIN;
+      -- Execução avulsa da gold Spark no compute pool do lab. Se uma célula falhar, o erro diz qual.
+      EXECUTE CODE BUNDLE VR_LAB.ADMIN.CB_TRANSFORMACOES
+        ENTRYPOINT = 'gold_spark.ipynb'
+        WITH SPECIFICATION $$
+      bundle:
+        type: custom
+        compute_type: compute_pool
+        language: python
+        compute_options:
+          runtime_version: 'V2.5-CPU-PY3.12'
+          compute_pool: CP_LAB
+          query_warehouse: WH_LAB
+      $$;
+    checkpoint: "SELECT COUNT(*) AS linhas_gold, MAX(mes) AS ultimo_mes FROM VR_LAB.GOLD.GASTO_MENSAL;"
+    docs:
+      - {titulo: "Monitorar Snowpark Connect", url: "https://docs.snowflake.com/en/developer-guide/snowpark-connect/snowpark-connect-monitoring"}
+
+  - id: a_pb_graph
+    modulo: orquestracao
+    trilha: aluno
+    arquivos: [dcm/lab/sources/definitions/pipeline.yml]
+    titulo: "Task graph no Pipeline Builder"
+    feature: "Pipeline Builder"
+    depende_de: [a_bundle, a_continuo]
+    tempo_min: 15
+    objetivo: "Ver o grafo bronze, silver (Snowpark), gold (Spark e Dynamic Tables) e qualidade, com finalizer, que o seu pipeline.yml declarou."
+    dica: "Abra dcm/lab/sources/definitions/pipeline.yml no Workspace: o Pipeline Builder mostra o mesmo grafo no editor visual."
+    vantagem: "Visual para quem desenha, YAML para quem revisa."
+    sql: |
+      SHOW TASK GRAPHS IN DATABASE VR_LAB;
+      SHOW TASKS IN SCHEMA VR_LAB.ADMIN;
+
+  - id: a_pb_run
+    modulo: orquestracao
+    trilha: aluno
+    arquivos: [dcm/lab/sources/definitions/pipeline.yml]
+    titulo: "Executar e monitorar"
+    feature: "EXECUTE TASK GRAPH + histórico"
+    depende_de: [a_pb_graph]
+    tempo_min: 10
+    objetivo: "Rodar o grafo agora, acompanhar cada passo e localizar o que falhou."
+    dica: "O finalizer roda sempre, até em falha: bom lugar para auditoria e notificação. Rode o histórico algumas vezes até as tarefas saírem de EXECUTING."
+    vantagem: "Observabilidade de ponta a ponta sem Airflow."
+    sql: |
+      EXECUTE TASK GRAPH VR_LAB.ADMIN.PIPELINE_VR_GRAPH;
+      -- Estado de cada tarefa nas execuções da última hora.
+      SELECT NAME, STATE, SCHEDULED_TIME, COMPLETED_TIME, ERROR_MESSAGE
+        FROM TABLE(VR_LAB.INFORMATION_SCHEMA.TASK_HISTORY(
+               SCHEDULED_TIME_RANGE_START => DATEADD(hour, -1, CURRENT_TIMESTAMP()),
+               RESULT_LIMIT => 1000))
+       WHERE DATABASE_NAME = 'VR_LAB'
+       ORDER BY SCHEDULED_TIME DESC;
+    checkpoint: "SELECT * FROM VR_LAB.ADMIN.QUALIDADE ORDER BY verificado_em DESC;"
+
+  # ======================= 5. GOVERNANÇA =======================
+  - id: a_tags
+    modulo: governanca
+    trilha: aluno
+    titulo: "Classificar e marcar PII"
+    feature: "Classificação de dados sensíveis + Tags"
+    depende_de: [a_gold_dt]
+    tempo_min: 10
+    objetivo: "Detectar CPF, nome e e-mail automaticamente e marcar essas colunas com a tag PII_TIPO."
+    dica: "A classificação sugere; você confere o resultado antes de aplicar a tag."
+    vantagem: "Descoberta automática de PII, a base da conformidade com a LGPD."
+    sql: |
+      -- Classifica a tabela e devolve, por coluna, a categoria sensível detectada.
+      CALL SYSTEM$CLASSIFY('VR_LAB.BRONZE.BENEFICIARIOS', {'auto_tag': false});
+      -- A sua tag de PII, no schema de governança do seu banco.
+      CREATE TAG IF NOT EXISTS VR_LAB.GOVERNANCA.PII_TIPO
+        ALLOWED_VALUES 'cpf', 'nome', 'email'
+        COMMENT = 'Tipo de dado pessoal da coluna';
+      ALTER TABLE VR_LAB.BRONZE.BENEFICIARIOS MODIFY COLUMN cpf   SET TAG VR_LAB.GOVERNANCA.PII_TIPO = 'cpf';
+      ALTER TABLE VR_LAB.BRONZE.BENEFICIARIOS MODIFY COLUMN nome  SET TAG VR_LAB.GOVERNANCA.PII_TIPO = 'nome';
+      ALTER TABLE VR_LAB.BRONZE.BENEFICIARIOS MODIFY COLUMN email SET TAG VR_LAB.GOVERNANCA.PII_TIPO = 'email';
+    checkpoint: "SELECT COLUMN_NAME, TAG_NAME, TAG_VALUE FROM TABLE(VR_LAB.INFORMATION_SCHEMA.TAG_REFERENCES_ALL_COLUMNS('VR_LAB.BRONZE.BENEFICIARIOS', 'table'));"
+    docs:
+      - {titulo: "Data classification", url: "https://docs.snowflake.com/en/user-guide/classify-intro"}
+
+  - id: a_masking
+    modulo: governanca
+    trilha: aluno
+    titulo: "Mascaramento por perfil"
+    feature: "Tag-based Masking Policy"
+    depende_de: [a_tags]
+    tempo_min: 15
+    objetivo: "O analista vê o CPF parcial e o nome em hash; o executivo vê tudo mascarado; você, dono, vê o dado aberto."
+    dica: "A política decide pela role da sessão. Por isso o notebook roda USE SECONDARY ROLES NONE: com roles secundárias ligadas, a sua role pessoal continuaria ativa e tudo apareceria aberto."
+    vantagem: "Uma política ligada à tag protege automaticamente toda coluna nova que receber a tag."
+    sql: |
+      -- Uma única política para texto; o comportamento depende da role e do valor da tag.
+      CREATE OR REPLACE MASKING POLICY VR_LAB.GOVERNANCA.MASK_PII AS (val STRING) RETURNS STRING ->
+        CASE
+          WHEN IS_ROLE_IN_SESSION('LAB_ROLE') THEN val
+          WHEN IS_ROLE_IN_SESSION('LAB_ANALISTA')
+               AND SYSTEM$GET_TAG_ON_CURRENT_COLUMN('VR_LAB.GOVERNANCA.PII_TIPO') = 'cpf'
+            THEN '***.***.***-' || RIGHT(val, 2)
+          WHEN IS_ROLE_IN_SESSION('LAB_ANALISTA') THEN SHA2(val)
+          ELSE '********'
+        END;
+      -- Ligando a política à tag, toda coluna marcada passa a ser protegida.
+      ALTER TAG VR_LAB.GOVERNANCA.PII_TIPO SET MASKING POLICY VR_LAB.GOVERNANCA.MASK_PII;
+      -- Compare: mesma consulta, três roles.
+      USE SECONDARY ROLES NONE;
+      SELECT cpf, nome, email FROM VR_LAB.BRONZE.BENEFICIARIOS LIMIT 5;
+      USE ROLE LAB_ANALISTA;
+      USE WAREHOUSE COMPUTE_WH;
+      SELECT cpf, nome, email FROM VR_LAB.BRONZE.BENEFICIARIOS LIMIT 5;
+      USE ROLE LAB_EXECUTIVO;
+      SELECT cpf, nome, email FROM VR_LAB.BRONZE.BENEFICIARIOS LIMIT 5;
+      USE ROLE LAB_ROLE;
+      USE WAREHOUSE WH_LAB;
+    docs:
+      - {titulo: "Tag-based masking", url: "https://docs.snowflake.com/en/user-guide/tag-based-masking-policies"}
+
+  - id: a_rap
+    modulo: governanca
+    trilha: aluno
+    arquivos: [dcm/lab/sources/definitions/governanca.sql]
+    titulo: "Filtro de linhas por carteira"
+    feature: "Row Access Policy"
+    depende_de: [a_masking]
+    tempo_min: 10
+    objetivo: "O analista vê só as empresas da sua carteira; o executivo e você veem todas."
+    dica: "A regra lê a carteira do seu schema GOVERNANCA (declarada no seu DCM): mudar a carteira não exige mudar a política. Como o pipeline faz TRUNCATE + append e cria as dynamic tables só se faltarem, a política continua lá depois de cada execução."
+    vantagem: "A segurança está no dado e vale para SQL, BI, IA e apps."
+    sql: |
+      CREATE OR REPLACE ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA AS (emp STRING) RETURNS BOOLEAN ->
+        IS_ROLE_IN_SESSION('LAB_ROLE')
+        OR IS_ROLE_IN_SESSION('LAB_EXECUTIVO')
+        OR (IS_ROLE_IN_SESSION('LAB_ANALISTA')
+            AND EXISTS (SELECT 1 FROM VR_LAB.GOVERNANCA.CARTEIRA c WHERE c.empresa_id = emp));
+      -- Aplica nas tabelas gold do Spark e nas dynamic tables de relatório.
+      ALTER TABLE VR_LAB.GOLD.GASTO_MENSAL ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
+      ALTER TABLE VR_LAB.GOLD.SALDO_MENSAL ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
+      ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
+      ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
+      ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
+      -- Compare a quantidade de empresas visíveis por role.
+      SELECT 'dono' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      USE ROLE LAB_ANALISTA;
+      USE WAREHOUSE COMPUTE_WH;
+      SELECT 'analista' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      USE ROLE LAB_EXECUTIVO;
+      SELECT 'executivo' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      USE ROLE LAB_ROLE;
+      USE WAREHOUSE WH_LAB;
+    docs:
+      - {titulo: "Row access policies", url: "https://docs.snowflake.com/en/user-guide/security-row-intro"}
+
+  # ======================= 6. CONSUMO DE DADOS =======================
+  - id: a_aisql
+    modulo: consumo
+    trilha: aluno
+    requer_ia: true
+    titulo: "IA em SQL"
+    feature: "AI_CLASSIFY, AI_SENTIMENT, AI_AGG"
+    depende_de: [a_gold_dt]
+    tempo_min: 10
+    objetivo: "Classificar estabelecimentos, medir o sentimento das reclamações e resumir tudo em uma frase, direto em SQL."
+    dica: "Funções de IA são funções SQL: sem chave de API e sem mover dado para fora. Requer IA liberada na conta (trial com cartão ou de evento)."
+    vantagem: "LLMs dentro do perímetro de governança."
+    sql: |
+      SELECT nome_fantasia,
+             AI_CLASSIFY(nome_fantasia, ['restaurante', 'supermercado', 'padaria', 'farmácia', 'transporte', 'outros']):labels[0]::STRING AS tipo
+        FROM VR_LAB.BRONZE.ESTABELECIMENTOS
+       LIMIT 20;
+      SELECT texto, AI_SENTIMENT(texto):categories[0]:sentiment::STRING AS sentimento
+        FROM VR_LAB.BRONZE.RECLAMACOES
+       LIMIT 20;
+      SELECT AI_AGG(texto, 'Liste em português os três principais motivos de reclamação') AS resumo
+        FROM VR_LAB.BRONZE.RECLAMACOES;
+    docs:
+      - {titulo: "Cortex AISQL", url: "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql"}
+
+  - id: a_semantic
+    modulo: consumo
+    trilha: aluno
+    titulo: "Semantic View"
+    feature: "Semantic Views"
+    depende_de: [a_gold_dt, a_rap]
+    tempo_min: 15
+    objetivo: "Descrever as métricas de negócio uma vez e consultá-las sem escrever joins."
+    dica: "Consulte a semantic view como analista: a row access policy da gold continua valendo."
+    vantagem: "A base que o Cortex Analyst e os agentes usam para responder em português."
+    sql: |
+      CREATE OR REPLACE SEMANTIC VIEW VR_LAB.GOLD.SV_BENEFICIOS
+        TABLES (
+          gasto AS VR_LAB.GOLD.GASTO_MENSAL PRIMARY KEY (empresa_id, categoria, mes)
+            COMMENT = 'Gasto mensal por empresa e categoria de benefício'
+        )
+        FACTS (
+          gasto.valor_gasto AS gasto,
+          gasto.qtd_transacoes AS transacoes
+        )
+        DIMENSIONS (
+          gasto.empresa AS empresa_id,
+          gasto.categoria AS categoria,
+          gasto.mes AS mes
+        )
+        METRICS (
+          gasto.gasto_total AS SUM(gasto.valor_gasto) COMMENT = 'Gasto total em reais',
+          gasto.ticket_medio AS SUM(gasto.valor_gasto) / NULLIF(SUM(gasto.qtd_transacoes), 0) COMMENT = 'Valor médio por transação'
+        );
+      SELECT * FROM SEMANTIC_VIEW(VR_LAB.GOLD.SV_BENEFICIOS
+        DIMENSIONS gasto.categoria METRICS gasto.gasto_total, gasto.ticket_medio)
+       ORDER BY gasto_total DESC;
+      GRANT SELECT ON SEMANTIC VIEW VR_LAB.GOLD.SV_BENEFICIOS TO ROLE LAB_ANALISTA;
+      GRANT SELECT ON SEMANTIC VIEW VR_LAB.GOLD.SV_BENEFICIOS TO ROLE LAB_EXECUTIVO;
+    docs:
+      - {titulo: "Semantic views", url: "https://docs.snowflake.com/en/user-guide/views-semantic/overview"}
+
+  - id: a_search
+    modulo: consumo
+    trilha: aluno
+    requer_ia: true
+    titulo: "Busca em documentos"
+    feature: "AI_PARSE_DOCUMENT + Cortex Search"
+    depende_de: [a_stage]
+    tempo_min: 10
+    objetivo: "Indexar as regras do PAT e os contratos em PDF para perguntas com contexto."
+    dica: "O Cortex Search combina busca vetorial e por palavra-chave, totalmente gerenciado. Requer IA liberada na conta."
+    vantagem: "Busca sobre documentos pronta, sem montar banco vetorial."
+    sql: |
+      CREATE OR REPLACE TABLE VR_LAB.GOLD.DOCUMENTOS AS
+        SELECT RELATIVE_PATH AS arquivo,
+               AI_PARSE_DOCUMENT(TO_FILE('@VR_LAB.RAW.STG_DOCS', RELATIVE_PATH), {'mode': 'LAYOUT'}):content::STRING AS texto
+          FROM DIRECTORY(@VR_LAB.RAW.STG_DOCS)
+         WHERE RELATIVE_PATH ILIKE '%.pdf';
+      CREATE OR REPLACE CORTEX SEARCH SERVICE VR_LAB.GOLD.CSS_REGRAS
+        ON texto
+        ATTRIBUTES arquivo
+        WAREHOUSE = WH_LAB
+        TARGET_LAG = '1 day'
+      AS SELECT texto, arquivo FROM VR_LAB.GOLD.DOCUMENTOS;
+    docs:
+      - {titulo: "Cortex Search", url: "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/cortex-search-overview"}
+
+  - id: a_agent
+    modulo: consumo
+    trilha: aluno
+    requer_ia: true
+    titulo: "Agente e Snowflake Intelligence"
+    feature: "Cortex Agents"
+    depende_de: [a_semantic, a_search]
+    tempo_min: 15
+    objetivo: "Um agente que responde sobre dados (semantic view) e sobre regras (Search) na mesma conversa."
+    dica: "Depois de criar, abra Snowflake Intelligence e faça a mesma pergunta como analista e como executivo. O agente consulta no COMPUTE_WH, que as três roles do lab podem usar. Requer IA liberada na conta."
+    vantagem: "Autoatendimento conversacional para o RH do cliente e para o executivo."
+    sql: |
+      CREATE OR REPLACE AGENT VR_LAB.GOLD.AGENTE_VR
+        COMMENT = 'Assistente de benefícios VR'
+        FROM SPECIFICATION $$
+        models:
+          orchestration: auto
+        instructions:
+          response: "Responda em português, com valores em reais. Cite a regra do PAT quando usar documentos."
+        tools:
+          - tool_spec: {type: cortex_analyst_text_to_sql, name: dados_beneficios}
+          - tool_spec: {type: cortex_search, name: regras_pat}
+        tool_resources:
+          dados_beneficios: {semantic_view: VR_LAB.GOLD.SV_BENEFICIOS, execution_environment: {type: warehouse, warehouse: COMPUTE_WH}}
+          regras_pat: {name: VR_LAB.GOLD.CSS_REGRAS, max_results: 5}
+        $$;
+      -- O analista e o executivo usam o mesmo agente; os dados que ele mostra seguem a role de quem pergunta.
+      GRANT USAGE ON AGENT VR_LAB.GOLD.AGENTE_VR TO ROLE LAB_ANALISTA;
+      GRANT USAGE ON AGENT VR_LAB.GOLD.AGENTE_VR TO ROLE LAB_EXECUTIVO;
+      GRANT USAGE ON CORTEX SEARCH SERVICE VR_LAB.GOLD.CSS_REGRAS TO ROLE LAB_ANALISTA;
+      GRANT USAGE ON CORTEX SEARCH SERVICE VR_LAB.GOLD.CSS_REGRAS TO ROLE LAB_EXECUTIVO;
+    docs:
+      - {titulo: "Cortex Agents", url: "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents"}
+
+  - id: a_dashboard
+    modulo: consumo
+    trilha: aluno
+    arquivos: [streamlit/dashboard_gold/]
+    titulo: "Dashboard executivo"
+    feature: "Snowflake Dashboards (Workspaces)"
+    depende_de: [a_gold_dt, a_rap]
+    tempo_min: 20
+    objetivo: "Criar em Workspaces um dashboard com KPI do mês, tendência mensal, ranking de categorias e saldo, com filtro por empresa e período."
+    dica: "Em Workspaces, use Create > Dashboard e cole as consultas abaixo, uma por bloco. Os filtros {{ filter('empresa_id') }} e {{ filter('mes') }} viram controles no topo do dashboard."
+    vantagem: "Relatório nativo, sem licença de BI nem extração de dados. Cada pessoa vê os dados com as próprias permissões."
+    consultas: |
+      -- Bloco "Gasto do último mês fechado" (scorecard).
+      SELECT SUM(gasto) AS gasto_mes
+        FROM VR_LAB.GOLD.DT_TENDENCIA_MENSAL
+       WHERE mes = DATE_TRUNC('month', DATEADD(month, -1, CURRENT_DATE()))
+         AND {{ filter('empresa_id') }};
+      -- Bloco "Tendência mensal" (linha).
+      SELECT mes, SUM(gasto) AS gasto
+        FROM VR_LAB.GOLD.DT_TENDENCIA_MENSAL
+       WHERE {{ filter('empresa_id') }} AND {{ filter('mes') }}
+       GROUP BY mes
+       ORDER BY mes;
+      -- Bloco "Top categorias" (barras).
+      SELECT categoria, SUM(gasto) AS gasto
+        FROM VR_LAB.GOLD.DT_GASTO_CATEGORIA
+       WHERE {{ filter('empresa_id') }} AND {{ filter('mes') }}
+       GROUP BY categoria
+       ORDER BY gasto DESC
+       LIMIT 10;
+      -- Bloco "Saldo não utilizado" (tabela).
+      SELECT empresa_id, SUM(credito) AS credito, SUM(gasto) AS gasto, SUM(saldo_nao_utilizado) AS saldo
+        FROM VR_LAB.GOLD.DT_SALDO_EMPRESA
+       WHERE {{ filter('empresa_id') }} AND {{ filter('mes') }}
+       GROUP BY empresa_id
+       ORDER BY saldo DESC;
+    docs:
+      - {titulo: "Snowflake Dashboards", url: "https://docs.snowflake.com/en/user-guide/snowflake-dashboards"}
+
+  - id: a_publicar
+    modulo: consumo
+    trilha: aluno
+    titulo: "Publicar para o executivo"
+    feature: "Dashboard artifact + compartilhamento por role"
+    depende_de: [a_dashboard]
+    tempo_min: 5
+    objetivo: "Dar leitura das tabelas de relatório para LAB_EXECUTIVO e publicar o dashboard como artefato compartilhado com essa role."
+    dica: "No arquivo .dash, use Publish artifact e adicione a role LAB_EXECUTIVO com Can view. O executivo usa o COMPUTE_WH, liberado no bloco 0."
+    vantagem: "Publicação com um link só, sem exportar planilha. O artefato roda com as permissões de quem abre."
+    sql: |
+      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL TO ROLE LAB_EXECUTIVO;
+      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA TO ROLE LAB_EXECUTIVO;
+      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA TO ROLE LAB_EXECUTIVO;
+      -- O seu analista também lê: o mesmo dashboard mostra a ele só as empresas da carteira.
+      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL TO ROLE LAB_ANALISTA;
+      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA TO ROLE LAB_ANALISTA;
+      GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA TO ROLE LAB_ANALISTA;
+      -- Confira o que o executivo vai ver.
+      USE ROLE LAB_EXECUTIVO;
+      USE WAREHOUSE COMPUTE_WH;
+      SELECT COUNT(DISTINCT empresa_id) AS empresas, SUM(gasto) AS gasto FROM VR_LAB.GOLD.DT_TENDENCIA_MENSAL;
+      USE ROLE LAB_ROLE;
+      USE WAREHOUSE WH_LAB;
+    docs:
+      - {titulo: "Criar e compartilhar um dashboard", url: "https://docs.snowflake.com/en/user-guide/snowflake-artifacts-create-share"}
+
+  - id: a_relatorio_email
+    modulo: consumo
+    trilha: aluno
+    opcional: true
+    titulo: "Para depois: relatório agendado por e-mail"
+    feature: "Task + SYSTEM$SEND_EMAIL"
+    depende_de: [a_gold_dt, a_rap]
+    tempo_min: 10
+    objetivo: "Opcional, para fazer depois do lab: receber todo dia útil, às 8h, o resumo de gastos por categoria."
+    dica: "O envio só funciona para e-mails verificados de usuários da conta: troque <seu e-mail verificado> antes de rodar. A task nasce suspensa; ligue só quando quiser receber."
+    vantagem: "O resumo chega a quem precisa, sem ninguém lembrar de abrir o dashboard."
+    sql: |
+      CREATE OR REPLACE TASK VR_LAB.GOLD.TSK_RELATORIO_DIARIO
+        WAREHOUSE = WH_LAB
+        SCHEDULE = 'USING CRON 0 8 * * MON-FRI America/Sao_Paulo'
+      AS
+      DECLARE
+        corpo STRING;
+      BEGIN
+        corpo := (SELECT LISTAGG(categoria || ': R$ ' || TO_VARCHAR(gasto, '999G999G990D00'), '\n') WITHIN GROUP (ORDER BY gasto DESC)
+                    FROM (SELECT categoria, SUM(gasto) AS gasto
+                            FROM VR_LAB.GOLD.DT_GASTO_CATEGORIA
+                           WHERE mes = DATE_TRUNC('month', DATEADD(month, -1, CURRENT_DATE()))
+                           GROUP BY categoria));
+        CALL SYSTEM$SEND_EMAIL('VR_EMAIL', '<seu e-mail verificado>', 'Resumo diário de benefícios', :corpo);
+      END;
+      -- Teste agora; depois ligue o agendamento com ALTER TASK ... RESUME.
+      EXECUTE TASK VR_LAB.GOLD.TSK_RELATORIO_DIARIO;
+    docs:
+      - {titulo: "Enviar e-mail", url: "https://docs.snowflake.com/en/user-guide/notifications/email-stored-procedures"}
+
+  - id: a_bi
+    modulo: consumo
+    trilha: aluno
+    opcional: true
+    titulo: "Power BI ou Tableau (opcional)"
+    feature: "Conector nativo + DirectQuery"
+    depende_de: [a_gold_dt, a_rap]
+    tempo_min: 10
+    objetivo: "Conectar o BI da empresa às mesmas dynamic tables de relatório e publicar no portal."
+    dica: "No Power BI, prefira DirectQuery sobre as dynamic tables: mascaramento e filtro de linhas continuam valendo."
+    vantagem: "Aproveita o BI que a empresa já usa, sem extrair dados para fora da governança."
+    docs:
+      - {titulo: "Power BI SSO com Snowflake", url: "https://docs.snowflake.com/en/user-guide/oauth-powerbi"}
+      - {titulo: "Gerar semantic view a partir de um arquivo Power BI", url: "https://docs.snowflake.com/en/user-guide/views-semantic/power-bi-ingestion"}
+
+  - id: a_custo
+    modulo: consumo
+    trilha: aluno
+    titulo: "Quanto custou o seu lab"
+    feature: "Warehouse Metering + Query History"
+    depende_de: [a_semantic, a_publicar]
+    tempo_min: 5
+    objetivo: "Ver o consumo do seu warehouse e as consultas mais caras da sessão."
+    dica: "Warehouse XS com auto-suspend de 60 s: o custo acompanha o uso."
+    vantagem: "Cobrança por uso, transparente."
+    sql: |
+      SELECT WAREHOUSE_NAME, SUM(CREDITS_USED) AS creditos
+        FROM TABLE(INFORMATION_SCHEMA.WAREHOUSE_METERING_HISTORY(DATEADD(day, -1, CURRENT_DATE())))
+       WHERE WAREHOUSE_NAME = 'WH_LAB'
+       GROUP BY ALL;
+      SELECT QUERY_TYPE, COUNT(*) AS consultas, ROUND(SUM(TOTAL_ELAPSED_TIME) / 1000, 1) AS segundos
+        FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_WAREHOUSE(WAREHOUSE_NAME => 'WH_LAB', RESULT_LIMIT => 10000))
+       GROUP BY 1
+       ORDER BY 3 DESC
+       LIMIT 10;
+
+
+  - id: a_encerrar
+    modulo: consumo
+    trilha: aluno
+    opcional: true
+    titulo: "Para depois: limpar a conta"
+    feature: "DROP DATABASE + objetos de conta"
+    depende_de: [a_custo]
+    tempo_min: 3
+    objetivo: "Opcional: apagar tudo o que o lab criou, quando você não for mais usar a trial."
+    dica: "Remoção irreversível. O DROP DATABASE leva junto o projeto DCM, as tabelas, as políticas e o pipeline. Não use o PURGE do DCM aqui: ele tenta apagar o schema GOVERNANCA antes de soltar as políticas das tabelas e falha. As integrações VR_S3 e GIT_LAB ficam: recriar a VR_S3 muda o external ID e exige nova trust policy na AWS."
+    vantagem: "Conta limpa em poucos comandos, sem objeto esquecido gastando crédito."
+    sql: |
+      USE ROLE ACCOUNTADMIN;
+      -- O banco inteiro: projeto DCM, schemas, tabelas, políticas, tasks e o repositório.
+      DROP DATABASE IF EXISTS VR_LAB;
+      -- O que o lab criou fora do banco.
+      DROP WAREHOUSE IF EXISTS WH_LAB;
+      ALTER COMPUTE POOL IF EXISTS CP_LAB STOP ALL;
+      DROP COMPUTE POOL IF EXISTS CP_LAB;
+      DROP ROLE IF EXISTS LAB_ANALISTA;
+      DROP ROLE IF EXISTS LAB_EXECUTIVO;
+      DROP ROLE IF EXISTS LAB_ROLE;
+    checkpoint: "SHOW DATABASES LIKE 'VR_LAB';"

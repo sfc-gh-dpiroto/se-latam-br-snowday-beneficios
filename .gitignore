@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Next.js (portais)
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Segredos locais: senha do portal do instrutor, conta e chaves
+.env
+.env.*
+!.env.example
+**/.streamlit/secrets.toml
+*.p8
+*.pem
+
+# Saídas de teste e do sistema
+output/
+.screenshots/
+.DS_Store
+snowflake.log
+ingestao/estado.json
+ingestao/estado.tmp
+ingestao/ingestor.log
+ingestao/config.tmp
+ingestao/config.yml

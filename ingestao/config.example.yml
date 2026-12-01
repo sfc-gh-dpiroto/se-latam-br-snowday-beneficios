@@ -1,0 +1,28 @@
+# Configuração do gerador de dados sintéticos do Snowday VR.
+# Modelo versionado: o ingestor copia para config.yml (fora do git) na primeira execução.
+# Editada à mão ou pela tela do professor (portal/instrutor, página Ingestão).
+
+# Conexão em ~/.snowflake/connections.toml da conta que tem a storage integration.
+conexao: default
+# Destino: s3 (bucket, pela storage integration) ou local (diretorio_local, baixado do Snowflake com GET).
+destino: s3
+# Storage integration com acesso de escrita ao bucket.
+storage_integration: INT_AWS
+# Bucket e prefixo onde os arquivos são gravados (termina em /).
+bucket: s3://dpc-oregon/snowday/VR/
+# Diretório local (absoluto) quando destino = local.
+diretorio_local: /caminho/absoluto/para/dados
+# Banco criado na conta de origem para o stage, a procedure e a auditoria.
+database: VR_GERADOR
+warehouse: COMPUTE_WH
+
+# Loop: um lote a cada N segundos (mínimo 10). max_lotes = 0 roda até ser parado.
+frequencia_segundos: 60
+max_lotes: 0
+# Transações por lote (o seed usa seed_transacoes).
+transacoes_por_lote: 2000
+seed_transacoes: 600000
+
+# Tabelas gravadas a cada lote. Dimensões e recargas só no seed.
+tabelas_lote: [transacoes, eventos_app, reclamacoes]
+tabelas_seed: [transacoes, eventos_app, reclamacoes, empresas, estabelecimentos, beneficiarios, recargas]

@@ -1,0 +1,15 @@
+[theme]
+base = "light"
+primaryColor = "#2F5D50"
+backgroundColor = "#F6F8F3"
+secondaryBackgroundColor = "#E9EEE6"
+textColor = "#1F3A2E"
+borderColor = "#C9D3C4"
+chartCategoricalColors = ["#2F5D50", "#C08A2B", "#3F7A8C", "#8A5A44", "#5E6B63", "#9C7A3C"]
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+headless = true
+port = 8503

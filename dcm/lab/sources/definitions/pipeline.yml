@@ -1,0 +1,121 @@
+# Pipeline do lab no formato do Pipeline Builder (abra este arquivo no Workspace para ver o grafo).
+# Uma camada por passo, cada uma num arquivo próprio de code_bundles/transformacoes/:
+#   bronze.sql (SQL) -> silver.py (Snowpark) -> gold_spark.ipynb (Spark) -> gold_dt.sql (Dynamic Tables) -> qualidade
+definitions:
+  # Os scripts de transformação empacotados. Origem: pasta code_bundles/transformacoes/ (asset do manifest).
+  - resource: code_bundle
+    name: VR_LAB.ADMIN.CB_TRANSFORMACOES
+    from:
+      type: asset
+      asset: transformacoes
+    comment: Scripts das camadas bronze, silver e gold
+
+  # 1. Bronze: carrega os lotes novos do bucket. O COPY ignora arquivos já carregados.
+  - resource: task
+    name: VR_LAB.ADMIN.T_BRONZE
+    warehouse: WH_LAB
+    comment: "Bronze: carga incremental dos lotes (bronze.sql)"
+    definition:
+      type: sql
+      value: |-
+        EXECUTE IMMEDIATE FROM '@VR_LAB.GIT.SNOWDAY/branches/main/dcm/lab/code_bundles/transformacoes/bronze.sql'
+
+  # 2. Silver: Snowpark limpa, deduplica e enriquece as transações, no seu warehouse.
+  - resource: task
+    name: VR_LAB.ADMIN.T_SILVER
+    warehouse: WH_LAB
+    predecessors:
+      - VR_LAB.ADMIN.T_BRONZE
+    comment: "Silver: limpeza e enriquecimento com Snowpark (silver.py)"
+    definition:
+      type: code_bundle
+      name: VR_LAB.ADMIN.CB_TRANSFORMACOES
+      entrypoint: silver.py:run
+      specification:
+        bundle:
+          type: custom
+          compute_type: warehouse
+          language: python
+          compute_options:
+            runtime_version: '3.12'
+
+  # 3. Gold com Spark: agregações de gasto e saldo, no compute pool do lab.
+  - resource: task
+    name: VR_LAB.ADMIN.T_GOLD_SPARK
+    warehouse: WH_LAB
+    predecessors:
+      - VR_LAB.ADMIN.T_SILVER
+    comment: "Gold: gasto e saldo mensal com PySpark (gold_spark.ipynb)"
+    definition:
+      type: code_bundle
+      name: VR_LAB.ADMIN.CB_TRANSFORMACOES
+      entrypoint: gold_spark.ipynb
+      specification:
+        bundle:
+          type: custom
+          compute_type: compute_pool
+          language: python
+          compute_options:
+            runtime_version: 'V2.5-CPU-PY3.12'
+            compute_pool: CP_LAB
+            query_warehouse: WH_LAB
+
+  # 4. Gold com Dynamic Tables: cria (se faltar) e atualiza as tabelas de relatório sobre a gold do Spark.
+  - resource: task
+    name: VR_LAB.ADMIN.T_GOLD_DT
+    warehouse: WH_LAB
+    predecessors:
+      - VR_LAB.ADMIN.T_GOLD_SPARK
+    comment: "Gold: dynamic tables de relatório (gold_dt.sql)"
+    definition:
+      type: sql
+      value: |-
+        EXECUTE IMMEDIATE FROM '@VR_LAB.GIT.SNOWDAY/branches/main/dcm/lab/code_bundles/transformacoes/gold_dt.sql'
+
+  # 5. Qualidade: uma linha por execução. Apaga antes de gravar, então uma nova tentativa não duplica.
+  - resource: task
+    name: VR_LAB.ADMIN.T_QUALIDADE
+    warehouse: WH_LAB
+    predecessors:
+      - VR_LAB.ADMIN.T_GOLD_DT
+    comment: Checagem de qualidade das camadas
+    definition:
+      type: sql
+      value: |-
+        BEGIN
+          LET execucao STRING := SYSTEM$TASK_RUNTIME_INFO('CURRENT_TASK_GRAPH_RUN_GROUP_ID');
+          BEGIN TRANSACTION;
+          DELETE FROM VR_LAB.ADMIN.QUALIDADE WHERE execucao = :execucao;
+          INSERT INTO VR_LAB.ADMIN.QUALIDADE
+          SELECT :execucao,
+                 CURRENT_TIMESTAMP(),
+                 (SELECT COUNT(*) FROM VR_LAB.SILVER.TRANSACOES_ENRIQ),
+                 (SELECT COUNT(*) FROM VR_LAB.GOLD.GASTO_MENSAL),
+                 (SELECT SUM(valor) FROM VR_LAB.SILVER.TRANSACOES_ENRIQ),
+                 (SELECT SUM(gasto) FROM VR_LAB.GOLD.DT_TENDENCIA_MENSAL),
+                 (SELECT COUNT_IF(valor IS NULL OR valor < 0) FROM VR_LAB.SILVER.TRANSACOES);
+          COMMIT;
+        END
+
+  # Finalizer: roda sempre no fim do grafo, inclusive quando um passo falha.
+  - resource: task
+    name: VR_LAB.ADMIN.T_FINAL
+    warehouse: WH_LAB
+    comment: Auditoria da execução
+    definition:
+      type: sql
+      value: SELECT SYSTEM$GET_TASK_GRAPH_CONFIG('lab')
+
+  # O grafo: uma raiz, agendado de hora em hora. Nasce suspenso; no lab você executa sob demanda.
+  - resource: task_graph_object
+    name: VR_LAB.ADMIN.PIPELINE_VR_GRAPH
+    roots:
+      - VR_LAB.ADMIN.T_BRONZE
+    finalizer: VR_LAB.ADMIN.T_FINAL
+    schedule:
+      type: interval
+      value: 60
+      unit: minutes
+    config: '{"lab": "VR_LAB"}'
+    overlap_policy: NO_OVERLAP
+    comment: Pipeline VR do lab

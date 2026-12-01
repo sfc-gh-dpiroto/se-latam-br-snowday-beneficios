@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITULO__, mapa do lab</title>
+<style>
+:root{
+  --papel:#E9EEE6; --folha:#F6F8F3; --tinta:#1F3A2E; --tinta2:#4F6358; --linha:#C9D3C4;
+  --grafite:#8A8F8C; --ocre:#C08A2B; --foco:#C08A2B;
+  --font:"Avenir Next","Seravek","Gill Sans Nova","Gill Sans","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow-x:hidden}
+body{background:var(--papel);color:var(--tinta);font:15px/1.55 var(--font);display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+
+/* Cabeçalho: título à esquerda, trilha de progresso como o elemento marcante */
+header{padding:22px 28px 14px;display:flex;flex-wrap:wrap;gap:10px 28px;align-items:flex-end;border-bottom:1px solid var(--linha)}
+.marca{flex:1 1 420px}
+.ferramentas{flex:0 1 620px}
+h1{margin:0;font-size:26px;font-weight:600;letter-spacing:-.01em}
+header p{margin:0;color:var(--tinta2);max-width:60ch}
+.ferramentas{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.ferramentas input,.ferramentas select{background:var(--folha);border:1px solid var(--linha);border-radius:6px;padding:6px 10px}
+.ferramentas button{background:none;border:0;color:var(--tinta2);padding:6px 4px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--linha)}
+.ferramentas button:hover{color:var(--tinta);text-decoration-color:var(--tinta)}
+.ferramentas .principal{background:var(--tinta);color:var(--folha);border-radius:999px;padding:7px 16px;text-decoration:none}
+.ferramentas .principal:hover{background:#2C5040;color:var(--folha)}
+.trilha{flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:14px;margin-top:4px}
+.trilha svg{flex:1;min-width:0;height:18px;overflow:visible}
+.trilha span{white-space:nowrap;color:var(--tinta2);font-size:14px}
+
+main{display:grid;grid-template-columns:290px minmax(0,1fr) auto;min-height:0}
+
+/* Roteiro: a sequência real do lab, por isso numerada */
+nav{overflow-y:auto;padding:18px 10px 30px 22px;border-right:1px solid var(--linha)}
+nav h2{font-size:15px;font-weight:600;margin:18px 0 6px;display:flex;align-items:baseline;gap:8px}
+nav h2 i{width:9px;height:9px;border-radius:50%;flex:none;transform:translateY(-1px)}
+nav h2 small{margin-left:auto;color:var(--tinta2);font-weight:400}
+nav ol{list-style:none;margin:0;padding:0;counter-reset:passo}
+nav li button{all:unset;cursor:pointer;display:grid;grid-template-columns:22px 1fr;gap:6px;padding:5px 8px;border-radius:6px;width:100%;box-sizing:border-box;color:var(--tinta)}
+nav li button::before{counter-increment:passo;content:counter(passo);color:var(--tinta2);font-variant-numeric:tabular-nums;font-size:13px;padding-top:1px}
+nav li button:hover{background:var(--folha)}
+nav li button[aria-current]{background:var(--folha);box-shadow:inset 3px 0 0 var(--ocre)}
+nav li.feito button{color:var(--grafite);text-decoration:line-through;text-decoration-color:#B7BCB9}
+nav li.feito button::before{content:"✓";color:var(--grafite)}
+nav li.opcional button{font-style:italic;color:var(--tinta2)}
+
+#cy{min-width:0;overflow:hidden;position:relative;z-index:1}
+
+/* Folha de anotação do passo */
+aside{width:0;overflow:hidden;background:var(--folha);border-left:1px solid var(--linha);transition:width .25s ease;position:relative;z-index:2}
+aside.aberta{width:440px;overflow-y:auto}
+.folha{padding:26px 28px 40px;width:440px}
+.folha .onde{color:var(--tinta2);font-size:14px;margin:0}
+.folha h3{font-size:22px;font-weight:600;margin:4px 0 2px;letter-spacing:-.01em}
+.folha .feature{margin:0 0 18px;color:var(--tinta2)}
+.folha .feature b{color:var(--tinta);font-weight:600}
+.folha p{margin:0 0 14px;max-width:62ch}
+.nota{border-left:2px solid var(--ocre);padding:2px 0 2px 14px;margin:18px 0;color:var(--tinta)}
+.nota strong{font-weight:600}
+.folha h4{font-size:15px;font-weight:600;margin:22px 0 8px}
+pre{background:#1F3A2E;color:#E4EDE6;border-radius:8px;padding:14px 16px;margin:0;overflow-x:auto;font:13px/1.55 "SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap}
+.cod{position:relative}
+.cod button{position:absolute;top:8px;right:8px;background:#2E5242;border:0;color:#E4EDE6;border-radius:5px;padding:2px 9px;font-size:12px;cursor:pointer}
+.folha ul{margin:0;padding-left:18px}.folha li{margin:3px 0}
+.folha a{color:#2B6A55;text-underline-offset:3px}
+.acoes{display:flex;gap:14px;align-items:center;margin-top:28px;padding-top:18px;border-top:1px solid var(--linha)}
+.concluir{background:var(--tinta);color:var(--folha);border:0;border-radius:999px;padding:10px 20px;font-weight:600;cursor:pointer}
+.concluir:hover{background:#2C5040}
+.concluir.feito{background:none;color:var(--grafite);border:1px solid var(--grafite)}
+.fechar{background:none;border:0;color:var(--tinta2);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+@media (max-width:1000px){
+  main{grid-template-columns:minmax(0,1fr)}
+  nav{display:none}
+  aside.aberta{position:fixed;inset:0 0 0 auto;width:min(100vw,440px);z-index:5;box-shadow:-10px 0 30px rgba(31,58,46,.18)}
+  .folha{width:auto}
+  header{padding:18px 18px 12px}.ferramentas{justify-content:flex-start}
+}
+@media (prefers-reduced-motion:reduce){aside{transition:none}}
+.diagrama{margin:16px 0;overflow-x:auto;background:var(--papel);border-radius:12px;padding:6px}
+.diagrama svg{display:block;height:auto;width:100%}
+.passos-bloco{padding-left:20px;margin:0}.passos-bloco li{margin:5px 0}
+.passos-bloco li span{color:var(--tinta2);font-size:13px}
+.arquivos{padding-left:20px;margin:0 0 14px}.arquivos li{margin:3px 0}.arquivos code{font-size:13px;overflow-wrap:anywhere}
+.passos-bloco li.feito a{color:var(--grafite);text-decoration:line-through}
+.bloco-link{all:unset;cursor:pointer}.bloco-link:hover{text-decoration:underline;text-underline-offset:3px}
+.alterna{cursor:pointer;border-radius:8px;margin:0 -8px;padding:2px 8px}
+.alterna:hover{background:var(--papel)}
+.alterna h3 small{font-size:13px;font-weight:400;color:var(--tinta2);text-decoration:underline;text-underline-offset:3px;margin-left:6px}
+
+.marca{min-width:0}
+.abas button{white-space:nowrap}
+.logos{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.logos .vr{height:34px;border-radius:7px}.logos .sf{height:24px}
+.logos .x{color:var(--tinta2);font-size:18px}
+.abas{display:flex;gap:22px;margin-top:12px}
+.abas button{background:none;border:0;padding:4px 0;cursor:pointer;color:var(--tinta2);border-bottom:2px solid transparent}
+.abas button[aria-selected="true"]{color:var(--tinta);border-bottom-color:var(--ocre);font-weight:600}
+body.aprendendo .ferramentas,body.aprendendo .trilha{display:none}
+
+#vista-aprender{overflow-y:auto;min-height:0}
+.aprender{max-width:980px;padding:36px 28px 20px}
+.aprender h2{font-size:24px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+.aprender h2.menor{font-size:19px;margin-top:44px}
+.aprender .intro{color:var(--tinta2);margin:0 0 28px;max-width:62ch}
+.caminhos{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0;counter-reset:c;position:relative}
+.caminhos li{padding:22px 26px 24px 0;position:relative}
+.caminhos li::before{counter-increment:c;content:counter(c);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--c);color:#fff;font-weight:600;margin-bottom:14px;position:relative;z-index:1}
+.caminhos li::after{content:"";position:absolute;top:39px;left:34px;right:0;border-top:2px dotted #B9C6B6}
+.caminhos li:last-child::after{display:none}
+.caminhos h3{margin:0 0 6px;font-size:18px;font-weight:600;color:var(--c)}
+.caminhos p{margin:0 0 10px;max-width:46ch}
+.caminhos .sugestao{color:var(--tinta2);font-size:14px}
+.caminhos a{display:block;color:var(--tinta);font-weight:600;text-underline-offset:4px;text-decoration-color:var(--c);text-decoration-thickness:2px;margin-top:6px}
+.artefatos{display:grid;grid-template-columns:200px 1fr;gap:12px 24px;margin:14px 0 0;max-width:820px}
+.artefatos dt{font-weight:600}.artefatos dd{margin:0;color:var(--tinta2)}
+.artefatos a{color:#2B6A55;text-underline-offset:3px}
+footer{display:flex;align-items:center;gap:12px;padding:20px 28px 28px;margin-top:30px;border-top:1px solid var(--linha);color:var(--tinta2);font-size:13px;max-width:980px}
+footer .vr{height:22px;border-radius:5px}footer .sf{height:16px;opacity:.85}
+@media (max-width:700px){.artefatos{grid-template-columns:1fr;gap:2px}.artefatos dd{margin-bottom:12px}.caminhos li::after{display:none}}
+/* Versão estática: visível só enquanto o mapa interativo não sobe (sandbox sem JavaScript). */
+#estatico{overflow-y:auto;min-height:0;padding:28px;max-width:980px}
+#estatico h2{font-size:24px;font-weight:600;margin:0 0 6px}
+#estatico .intro{color:var(--tinta2);margin:0 0 22px}
+.bloco-est{border-top:3px solid var(--c);padding-top:14px;margin:0 0 40px}
+.bloco-est h3{color:var(--c);font-size:20px;margin:0 0 6px}
+.passos-est{padding-left:0;list-style:none}
+.passos-est>li{border-left:2px solid var(--linha);padding:2px 0 2px 16px;margin:0 0 26px}
+.passos-est h4{margin:0 0 4px;font-size:16px}.passos-est h4 small{color:var(--ocre);font-weight:600;margin-left:6px}
+.passos-est h5{margin:12px 0 4px;font-size:13px;color:var(--tinta2);text-transform:uppercase;letter-spacing:.04em}
+#estatico pre{background:#1F3A2E;color:#E4EDE6;padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:12.5px;line-height:1.45}
+body:not(.js-ok) #vista-mapa,body:not(.js-ok) .ferramentas,body:not(.js-ok) .trilha,body:not(.js-ok) .abas{display:none}
+body.js-ok #estatico{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">
+    <div class="logos"><img src="__VR_LOGO__" alt="VR Benefícios" class="vr"><span class="x" aria-hidden="true">+</span><img src="__SF_LOGO__" alt="Snowflake" class="sf"></div>
+    <h1>__TITULO__</h1>
+    <p>__SUBTITULO__. Siga a trilha, marque o que concluiu e consulte as dicas de cada passo.</p>
+    <div class="abas" role="tablist">
+      <button role="tab" id="aba-mapa" aria-selected="true">Mapa do lab</button>
+      <button role="tab" id="aba-aprender" aria-selected="false">Continuar aprendendo</button>
+    </div>
+  </div>
+  <div class="ferramentas">
+    <input id="busca" placeholder="Buscar recurso" size="14" aria-label="Buscar recurso do Snowflake">
+    <button id="fit">Ver mapa inteiro</button>
+    <button id="abrirTodos">Abrir todos os blocos</button>
+    <button id="exp">Salvar progresso</button>
+    <button id="imp">Carregar progresso</button>
+    <button id="reset">Recomeçar</button>
+    <button id="proximo" class="principal">Ir para o próximo passo</button>
+  </div>
+  <div class="trilha">
+    <svg id="trilhaSvg" preserveAspectRatio="none" viewBox="0 0 1000 18" aria-hidden="true"></svg>
+    <span id="pct"></span>
+  </div>
+</header>
+<main id="vista-mapa">
+  <nav id="roteiro" aria-label="Roteiro do lab"></nav>
+  <div id="cy" aria-label="Mapa dos passos"></div>
+  <aside id="side" aria-live="polite"></aside>
+</main>
+
+<section id="vista-aprender" hidden>
+  <div class="aprender">
+    <h2>O lab termina aqui, o aprendizado não</h2>
+    <p class="intro">Três caminhos para seguir depois do Snowday, do mais prático ao mais formal. Todos são gratuitos para começar.</p>
+
+    <ol class="caminhos">
+      <li style="--c:#3F7A8C">
+        <h3>Quickstarts</h3>
+        <p>Guias passo a passo, com código pronto, para repetir em uma conta trial. É o jeito mais rápido de testar um recurso novo numa tarde.</p>
+        <p class="sugestao">Comece por: Snowpark Connect, Cortex Agents, Dynamic Tables e Streamlit in Snowflake, os mesmos recursos deste lab.</p>
+        <a href="https://quickstarts.snowflake.com/" target="_blank" rel="noopener">Abrir os Quickstarts</a>
+      </li>
+      <li style="--c:#C08A2B">
+        <h3>Treinamentos oficiais</h3>
+        <p>A Snowflake University reúne cursos sob demanda e turmas com instrutor. Os badges <em>Hands-On Essentials</em> são gratuitos e pedem exercícios reais, validados na sua conta.</p>
+        <p class="sugestao">Para quem fez este lab: Data Warehousing, Data Engineering e AI.</p>
+        <a href="https://learn.snowflake.com/en/pages/hands-on-essentials-track/" target="_blank" rel="noopener">Ver os badges Hands-On Essentials</a>
+        <a href="https://learn.snowflake.com/en/courses/" target="_blank" rel="noopener">Ver o catálogo de cursos</a>
+      </li>
+      <li style="--c:#2F5D50">
+        <h3>Trilha de certificação</h3>
+        <p>A SnowPro Core valida a base da plataforma. Depois dela vêm as certificações avançadas por papel: Data Engineer, Architect, Administrator, Data Analyst e Data Scientist, entre outras.</p>
+        <p class="sugestao">Para o time de dados da VR, o caminho natural é a SnowPro Core e, em seguida, a SnowPro Advanced: Data Engineer.</p>
+        <a href="https://learn.snowflake.com/en/certifications/" target="_blank" rel="noopener">Conhecer as certificações</a>
+      </li>
+    </ol>
+
+    <h2 class="menor">Material deste lab</h2>
+    <dl class="artefatos">
+      <dt>Notebooks</dt><dd>Um notebook por bloco, em <code>notebooks/</code>: preparação, ingestão, processamento, orquestração, governança e consumo. Cada um abre com o mesmo diagrama do mapa e traz, passo a passo, o comando comentado e a consulta para conferir.</dd>
+      <dt>Repositório do Snowday</dt><dd>Projetos DCM, notebooks e o app Streamlit usados hoje. O mesmo repositório fica conectado à sua conta na preparação.</dd>
+      <dt>Dados sintéticos</dt><dd>Transações, beneficiários e estabelecimentos gerados para o lab. Não há nenhum dado real de cliente.</dd>
+      <dt>Seu progresso</dt><dd>Fica salvo neste navegador. Use “Salvar progresso” na aba do mapa para guardar um arquivo e continuar em outro computador.</dd>
+      <dt>Documentação</dt><dd><a href="https://docs.snowflake.com/" target="_blank" rel="noopener">docs.snowflake.com</a>, a referência de cada comando usado no lab.</dd>
+      <dt>Comunidade</dt><dd><a href="https://community.snowflake.com/" target="_blank" rel="noopener">Snowflake Community</a>, para tirar dúvidas com outros usuários e grupos de usuários no Brasil.</dd>
+    </dl>
+  </div>
+  <footer>
+    <img src="__VR_LOGO__" alt="" class="vr"><img src="__SF_LOGO__" alt="" class="sf">
+    <span>Snowday VR Benefícios, versão __VERSAO__, atualizado em __GERADO__.</span>
+  </footer>
+</section>
+<section id="estatico" aria-label="Conteúdo completo do lab">
+__ESTATICO__
+</section>
+<input type="file" id="file" accept="application/json" hidden>
+
+<script>/*__VENDOR__*/</script>
+<script>
+const DATA = /*__DATA__*/null;
+const KEY = "snowday-vr-progress";
+// O preview de HTML do Workspace (e os artefatos publicados) roda num sandbox sem origem própria:
+// localStorage, clipboard, confirm/alert e history podem lançar erro. Tudo passa por estes guardas.
+const memoria = {};
+const armazem = {
+  get(k){ try{ return window.localStorage.getItem(k); }catch{ return memoria[k] ?? null; } },
+  set(k,v){ try{ window.localStorage.setItem(k,v); }catch{ memoria[k]=v; } }
+};
+const lerEstado = ()=>{ try{ return JSON.parse(armazem.get(KEY) || "{}"); }catch{ return {}; } };
+const st = Object.assign({done:[],abertos:[]}, lerEstado());
+const done = new Set(st.done);
+const abertos = new Set(st.abertos);
+const mods = Object.fromEntries(DATA.modulos.map(m => [m.id, m]));
+const nodes = Object.fromEntries(DATA.nos.map(n => [n.id, n]));
+const $ = id => document.getElementById(id);
+const save = () => { st.done=[...done]; st.abertos=[...abertos]; armazem.set(KEY, JSON.stringify(st)); };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GRAFITE = "#8A8F8C";
+
+// O progresso fica só neste navegador (localStorage). Salvar e Carregar levam o progresso para outra máquina.
+// As cores dos módulos vêm do lab-map.yml (campo "cor").
+
+function visible(n){ return n.trilha==="aluno"; }
+// Passos opcionais aparecem no mapa, mas não contam no progresso nem viram "próximo passo".
+const conta = n => !n.opcional;
+function pronto(n){ return !(n.depende_de||[]).some(d => visible(nodes[d]) && !done.has(d)); }
+function vis(){ return DATA.nos.filter(visible); }
+function atual(){ const v=vis().filter(conta); return v.find(n=>!done.has(n.id)&&pronto(n)) || v.find(n=>!done.has(n.id)); }
+// Onde cada passo mora: o notebook do bloco e a posição dentro dele.
+function artefato(n){
+  const lista = DATA.nos.filter(x=>x.modulo===n.modulo && x.trilha==="aluno");
+  return { notebook: mods[n.modulo].notebook, passo: lista.indexOf(n)+1 };
+}
+function passosDoBloco(mid){ return vis().filter(n=>n.modulo===mid); }
+// Arquivos do repositório usados ou gerados pelos passos (campo arquivos), sem repetir.
+function arquivosDe(passos){ return [...new Set(passos.flatMap(n=>n.arquivos||[]))]; }
+
+cytoscape.use(cytoscapeDagre);
+const cy = cytoscape({ container:$("cy"), wheelSensitivity:.25, minZoom:.2, maxZoom:2.4,
+  style:[
+    {selector:"node.mod",style:{"shape":"round-rectangle","background-color":"data(cor)","background-opacity":.06,"border-width":1.5,"border-color":"data(cor)","border-opacity":.45,"border-style":"dashed","label":"data(label)","text-valign":"top","text-halign":"center","text-margin-y":-4,"color":"data(cor)","font-family":"Avenir Next, Seravek, Gill Sans, sans-serif","font-size":15,"font-weight":600,"padding":22,"corner-radius":18,"text-events":"yes"}},
+    {selector:"node.bloco",style:{"shape":"round-rectangle","corner-radius":20,"width":250,"height":104,"label":"data(label)","text-wrap":"wrap","text-max-width":220,"text-valign":"center","font-family":"Avenir Next, Seravek, Gill Sans, sans-serif","font-size":15,"font-weight":600,"line-height":1.45,"color":"#FFFFFF","background-color":"data(cor)","border-width":0}},
+    {selector:"node.bloco.feito",style:{"background-color":"#DADDD9","color":GRAFITE}},
+    {selector:"node.passo",style:{"shape":"round-rectangle","corner-radius":14,"width":200,"height":58,"label":"data(label)","text-wrap":"wrap","text-max-width":176,"text-valign":"center","font-family":"Avenir Next, Seravek, Gill Sans, sans-serif","font-size":12.5,"line-height":1.3,"color":"#FFFFFF","background-color":"data(cor)","border-width":0}},
+    {selector:"node.opcional",style:{"background-opacity":0,"border-width":2,"border-color":"data(cor)","color":"data(cor)","border-style":"dotted"}},
+    {selector:"node.feito",style:{"background-color":"#DADDD9","background-opacity":1,"color":GRAFITE,"border-width":0,"text-decoration":"line-through"}},
+    {selector:"node.atual",style:{"underlay-color":"#C08A2B","underlay-opacity":.28,"underlay-padding":7,"underlay-shape":"round-rectangle"}},
+    {selector:"node.sel",style:{"border-width":3,"border-color":"#1F3A2E","border-style":"solid"}},
+    {selector:"node.match",style:{"underlay-color":"#E2C36B","underlay-opacity":.55,"underlay-padding":9}},
+    {selector:"edge",style:{"events":"no","curve-style":"unbundled-bezier","control-point-distances":[18],"control-point-weights":[.5],"width":1.6,"line-color":"#7E9487","target-arrow-shape":"triangle-backcurve","target-arrow-color":"#7E9487","arrow-scale":.9,"opacity":.85}},
+    {selector:"edge.feito",style:{"line-color":"#B9BFBB","target-arrow-color":"#B9BFBB","line-style":"dashed","line-dash-pattern":[4,4]}},
+    {selector:".faded",style:{"opacity":.15}}
+  ]});
+
+function render(){
+  cy.elements().remove();
+  const v = vis(), used = DATA.modulos.filter(m=>v.some(n=>n.modulo===m.id));
+  // Bloco recolhido vira um nó só; aberto vira um grupo com os passos dentro.
+  const rep = n => abertos.has(n.modulo) ? n.id : "M_"+n.modulo;
+  const els = used.map(m=>{
+    const ns = passosDoBloco(m.id).filter(conta), d = ns.filter(n=>done.has(n.id)).length;
+    return abertos.has(m.id)
+      ? {group:"nodes",classes:"mod",data:{id:"M_"+m.id,label:m.nome,cor:m.cor}}
+      : {group:"nodes",classes:"bloco",data:{id:"M_"+m.id,label:`${m.nome}\n${d} de ${ns.length} passos`,cor:m.cor}};
+  });
+  v.filter(n=>abertos.has(n.modulo)).forEach(n=>els.push({group:"nodes",classes:"passo "+n.trilha+(n.opcional?" opcional":""),data:{id:n.id,parent:"M_"+n.modulo,label:(n.opcional?"Opcional: ":"")+n.titulo+"\n"+n.feature,cor:mods[n.modulo].cor}}));
+  const vistos = new Set(v.map(n=>n.id)), arestas = new Set();
+  v.forEach(n=>(n.depende_de||[]).filter(d=>vistos.has(d)).forEach(d=>{
+    const a = rep(nodes[d]), b = rep(n), k = a+"->"+b;
+    if(a!==b && !arestas.has(k)){ arestas.add(k); els.push({group:"edges",data:{id:k,source:a,target:b,de:d}}); }
+  }));
+  cy.add(els);
+  cy.layout({name:"dagre",rankDir:(cy.width()<cy.height()?"TB":"LR"),nodeSep:30,rankSep:70,edgeSep:12,fit:true,padding:40}).run();
+  roteiro(); paint();
+}
+function abrir(mid, sim){ sim ? abertos.add(mid) : abertos.delete(mid); save(); render(); }
+
+function roteiro(){
+  const v = vis();
+  $("roteiro").innerHTML = DATA.modulos.map(m=>{
+    const ns = v.filter(n=>n.modulo===m.id); if(!ns.length) return "";
+    const d = ns.filter(n=>conta(n)&&done.has(n.id)).length, total = ns.filter(conta).length;
+    return `<h2><i style="background:${m.cor}"></i><button class="bloco-link" data-bloco="${m.id}">${esc(m.nome.replace(/^\d+\.\s*/,""))}</button><small>${d} de ${total}</small></h2><ol>`+
+      ns.map(n=>`<li class="${done.has(n.id)?"feito":""}${n.opcional?" opcional":""}"><button data-id="${n.id}">${esc(n.titulo)}</button></li>`).join("")+"</ol>";
+  }).join("");
+  $("roteiro").querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>focus(b.dataset.id));
+  $("roteiro").querySelectorAll("button[data-bloco]").forEach(b=>b.onclick=()=>{ const mid=b.dataset.bloco, ia=!abertos.has(mid);
+    abrir(mid, ia); showBloco(mid); ia ? enquadrar(mid) : setTimeout(()=>cy.animate({fit:{padding:40}},{duration:350}),280); });
+  const sel = cy.$(".sel"); if(sel.length) marcarRoteiro(sel.id());
+}
+function marcarRoteiro(id){ $("roteiro").querySelectorAll("button").forEach(b=>b.toggleAttribute("aria-current", b.dataset.id===id)); }
+
+function trilhaProgresso(p){
+  // Trilha pontilhada sinuosa; a parte percorrida fica em tinta cheia
+  const d = "M2 9 C 120 2, 200 16, 330 9 S 560 2, 680 9 S 880 16, 998 9";
+  $("trilhaSvg").innerHTML = `<path d="${d}" fill="none" stroke="#B9C6B6" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>
+    <path id="feito" d="${d}" fill="none" stroke="#1F3A2E" stroke-width="2.5" stroke-linecap="round" pathLength="100" stroke-dasharray="${p} 100"/>`;
+  const path = $("feito"), len = path.getTotalLength(), pt = path.getPointAtLength(len*p/100);
+  $("trilhaSvg").insertAdjacentHTML("beforeend", `<circle cx="${pt.x}" cy="${pt.y}" r="5" fill="#C08A2B" stroke="#F6F8F3" stroke-width="2"/>`);
+}
+
+function paint(){
+  const cur = atual();
+  cy.nodes(".passo").forEach(e=>{ e.removeClass("feito atual"); if(done.has(e.id())) e.addClass("feito"); });
+  if(cur && cy.$("#"+cur.id).length) cy.$("#"+cur.id).addClass("atual");
+  cy.edges().forEach(e=>e.toggleClass("feito", done.has(e.data("de"))));
+  cy.nodes(".bloco").forEach(e=>{ const mid=e.id().slice(2), ns=passosDoBloco(mid).filter(conta), d=ns.filter(n=>done.has(n.id)).length;
+    e.toggleClass("feito", ns.length>0 && d===ns.length);
+    e.data("label", `${mods[mid].nome}\n${d===ns.length?"Concluído":d+" de "+ns.length+" passos"}`);
+    e.toggleClass("atual", !!cur && cur.modulo===mid); });
+  const v = vis().filter(conta), f = v.filter(n=>done.has(n.id)).length, p = v.length?Math.round(100*f/v.length):0;
+  trilhaProgresso(p);
+  $("pct").textContent = f===v.length ? `Trilha concluída, ${f} passos` : `${f} de ${v.length} passos concluídos`;
+}
+
+function show(id){
+  const n = nodes[id], m = mods[n.modulo], feito = done.has(id);
+  cy.nodes().removeClass("sel"); cy.$("#"+id).addClass("sel"); marcarRoteiro(id);
+  const deps = (n.depende_de||[]).filter(d=>visible(nodes[d]));
+  const next = DATA.nos.filter(x=>(x.depende_de||[]).includes(id)&&visible(x));
+  const link = x=>`<a href="#" data-go="${x.id}">${esc(x.titulo)}</a>${done.has(x.id)?", concluído":""}`;
+  const code = (t,c)=> c?`<h4>${t}</h4><div class="cod"><button data-copy>Copiar</button><pre><code>${esc(c.trim())}</code></pre></div>`:"";
+  $("side").classList.add("aberta");
+  $("side").innerHTML = `<div class="folha">
+    <p class="onde" style="color:${m.cor}">${esc(m.nome)}${n.opcional?", opcional, para depois do lab":""}${n.tempo_min?`, cerca de ${n.tempo_min} min`:""}</p>
+    <h3>${esc(n.titulo)}</h3>
+    <p class="feature">Recurso: <b>${esc(n.feature)}</b></p>
+    ${n.requer_ia?`<div class="nota"><strong>Requer IA liberada na conta.</strong> Em trial self-service sem cartão cadastrado, as funções de IA, Cortex Search e Agents falham com "not available for trial accounts".</div>`:""}
+    <p>${esc(n.objetivo)}</p>
+    <p><strong>Por que vale a pena.</strong> ${esc(n.vantagem)}</p>
+    <div class="nota"><strong>Dica.</strong> ${esc(n.dica)}</div>
+    ${code("Comando",n.sql)}${n.python?code("Python",n.python):""}${n.consultas?code("Consultas para os blocos do dashboard",n.consultas):""}${code("Como conferir",n.checkpoint)}
+    <h4>No notebook</h4><p><code>notebooks/${esc(artefato(n).notebook)}</code>, passo ${artefato(n).passo}.</p>
+    ${arquivosDe([n]).length?`<h4>Arquivos</h4><ul class="arquivos">${arquivosDe([n]).map(a=>`<li><code>${esc(a)}</code></li>`).join("")}</ul>`:""}
+    ${n.docs?`<h4>Para ler depois</h4><ul>${n.docs.map(d=>`<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.titulo)}</a></li>`).join("")}</ul>`:""}
+    ${deps.length?`<h4>Vem depois de</h4><ul>${deps.map(d=>`<li>${link(nodes[d])}</li>`).join("")}</ul>`:""}
+    ${next.length?`<h4>Abre caminho para</h4><ul>${next.map(x=>`<li>${link(x)}</li>`).join("")}</ul>`:""}
+    <div class="acoes">
+      <button class="concluir ${feito?"feito":""}" id="mark">${feito?"Desmarcar atividade":"Atividade completa"}</button>
+      <button class="fechar" id="fechar">Fechar</button>
+    </div></div>`;
+  $("mark").onclick=()=>{ done.has(id)?done.delete(id):done.add(id); save(); paint(); roteiro(); show(id); };
+  $("fechar").onclick=fechar;
+  $("side").querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault(); focus(a.dataset.go);});
+  $("side").querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copiar(b));
+  setTimeout(()=>cy.resize(),260);
+}
+// Copiar: tenta a API de clipboard; no sandbox, cai para execCommand e, por fim, deixa o texto selecionado.
+function copiar(b){
+  const alvo = b.nextElementSibling, txt = alvo.textContent;
+  const avisa = m => { b.textContent=m; setTimeout(()=>b.textContent="Copiar",1800); };
+  const selecionar = () => { const r=document.createRange(); r.selectNodeContents(alvo); const s=getSelection(); s.removeAllRanges(); s.addRange(r); };
+  const fallback = () => { selecionar(); let ok=false; try{ ok=document.execCommand("copy"); }catch{} avisa(ok?"Copiado":"Selecionado: use Ctrl+C"); };
+  try{ navigator.clipboard.writeText(txt).then(()=>avisa("Copiado"), fallback); }catch{ fallback(); }
+}
+function fechar(){ $("side").classList.remove("aberta"); cy.nodes().removeClass("sel"); marcarRoteiro(null); setTimeout(()=>cy.resize(),260); }
+function focus(id){
+  const n = nodes[id]; if(!n) return;
+  if(!abertos.has(n.modulo)) abrir(n.modulo, true);
+  const e=cy.$("#"+id); if(!e.length) return; show(id);
+  setTimeout(()=>cy.animate({center:{eles:e},zoom:Math.max(cy.zoom(),1.1)},{duration:350}),270);
+}
+function enquadrar(mid){ setTimeout(()=>{ cy.resize(); const b=cy.$("#M_"+mid); cy.animate({fit:{eles:b.union(b.descendants()),padding:60}},{duration:350}); },300); }
+
+// Painel do bloco: a mesma imagem do notebook, o notebook vinculado e os passos.
+function showBloco(mid){
+  const m = mods[mid], ns = passosDoBloco(mid), d = ns.filter(n=>done.has(n.id)).length, aberto = abertos.has(mid);
+  cy.nodes().removeClass("sel"); cy.$("#M_"+mid).addClass("sel"); marcarRoteiro(null);
+  $("side").classList.add("aberta");
+  $("side").innerHTML = `<div class="folha">
+    <p class="onde" style="color:${m.cor}">${d} de ${ns.length} passos concluídos</p>
+    <div class="alterna" id="tituloBloco" role="button" tabindex="0" title="${aberto?"Clique para recolher o bloco":"Clique para abrir os passos"}">
+      <h3>${esc(m.nome)} <small>${aberto?"recolher":"abrir"}</small></h3>
+      <p>${esc(m.descricao)}</p>
+    </div>
+    <figure class="diagrama">${m.svg}</figure>
+    <p class="feature">Notebook: <b>notebooks/${esc(m.notebook)}</b>. Esta mesma imagem abre o notebook, e cada passo abaixo é uma seção dele.</p>
+    ${arquivosDe(ns).length?`<h4>Arquivos do bloco</h4><ul class="arquivos">${arquivosDe(ns).map(a=>`<li><code>${esc(a)}</code></li>`).join("")}</ul>`:""}
+    <h4>Passos</h4>
+    <ol class="passos-bloco">${ns.map(n=>`<li class="${done.has(n.id)?"feito":""}"><a href="#" data-go="${n.id}">${esc(n.titulo)}</a> <span>${esc(n.feature)}</span></li>`).join("")}</ol>
+    <div class="acoes">
+      <button class="concluir" id="toggleBloco">${aberto?"Recolher o bloco":"Abrir os passos no mapa"}</button>
+      <button class="fechar" id="fechar">Fechar</button>
+    </div></div>`;
+  const alternar = ()=>{ abrir(mid, !aberto); showBloco(mid); if(!aberto) enquadrar(mid); else setTimeout(()=>cy.animate({fit:{padding:40}},{duration:350}),280); };
+  $("toggleBloco").onclick=alternar;
+  $("tituloBloco").onclick=alternar;
+  $("tituloBloco").onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); alternar(); } };
+  $("fechar").onclick=fechar;
+  $("side").querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault(); focus(a.dataset.go);});
+  setTimeout(()=>cy.resize(),260);
+}
+
+cy.on("tap","node.passo",e=>show(e.target.id()));
+// Clique no bloco recolhido: abre os passos e mostra o painel do bloco.
+cy.on("tap","node.bloco",e=>{ const mid=e.target.id().slice(2); abrir(mid,true); showBloco(mid); enquadrar(mid); });
+// Clique na moldura de um bloco aberto: no título (faixa de cima) recolhe; no resto, mostra o painel.
+// O título do bloco aberto fica acima da moldura (ou na faixa de cima dela).
+const noTitulo = e => { const corpo=e.target.boundingBox({includeLabels:false}); return e.position.y < corpo.y1 + 22; };
+cy.on("tap","node.mod",e=>{ const mid=e.target.id().slice(2);
+  if(noTitulo(e)){ abrir(mid,false); fechar(); setTimeout(()=>cy.animate({fit:{padding:40}},{duration:350}),50); }
+  else showBloco(mid); });
+cy.on("mousemove","node.mod",e=>{ $("cy").style.cursor = noTitulo(e) ? "pointer" : ""; $("cy").title = noTitulo(e) ? "Clique para recolher o bloco" : ""; });
+cy.on("mouseout","node.mod",()=>{ $("cy").style.cursor=""; $("cy").title=""; });
+cy.on("mouseover","node.passo",e=>{ const nb=e.target.predecessors().union(e.target.successors()).union(e.target); cy.elements(".passo, edge").not(nb).addClass("faded"); });
+cy.on("mouseout","node.passo",()=>cy.elements().removeClass("faded"));
+
+$("busca").oninput=e=>{ const q=e.target.value.toLowerCase().trim(); cy.nodes(".passo").removeClass("match"); if(!q) return;
+  const m=cy.nodes(".passo").filter(x=>{const n=nodes[x.id()]; return (n.titulo+" "+n.feature+" "+n.dica).toLowerCase().includes(q);});
+  m.addClass("match"); if(m.length) cy.animate({fit:{eles:m,padding:90}},{duration:350}); };
+$("proximo").onclick=()=>{ const c=atual(); c?focus(c.id):$("pct").textContent="Trilha concluída. Bom trabalho."; };
+$("fit").onclick=()=>cy.animate({fit:{padding:36}},{duration:350});
+const rotuloTodos = ()=> $("abrirTodos").textContent = abertos.size===DATA.modulos.length ? "Recolher todos os blocos" : "Abrir todos os blocos";
+$("abrirTodos").onclick=()=>{ const todos = abertos.size===DATA.modulos.length; DATA.modulos.forEach(m=> todos?abertos.delete(m.id):abertos.add(m.id)); save(); fechar(); render(); rotuloTodos(); };
+rotuloTodos();
+// Recomeçar com confirmação em dois cliques (confirm() é bloqueado no sandbox do Workspace).
+let confirmaReset;
+$("reset").onclick=()=>{
+  if(!confirmaReset){ $("reset").textContent="Clique de novo para apagar"; confirmaReset=setTimeout(()=>{ confirmaReset=null; $("reset").textContent="Recomeçar"; },4000); return; }
+  clearTimeout(confirmaReset); confirmaReset=null; $("reset").textContent="Recomeçar";
+  done.clear(); save(); fechar(); paint(); roteiro(); };
+// Salvar: baixa o arquivo e também mostra o JSON no painel, para copiar quando o download estiver bloqueado.
+$("exp").onclick=()=>{
+  const txt = JSON.stringify(st,null,2);
+  try{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"})); a.download="progresso-snowday-vr.json"; document.body.appendChild(a); a.click(); a.remove(); }catch{}
+  $("side").classList.add("aberta");
+  $("side").innerHTML = `<div class="folha"><h3>Seu progresso</h3><p>Se o download não começou, copie o texto abaixo e guarde num arquivo .json.</p>
+    <div class="cod"><button data-copy>Copiar</button><pre><code>${esc(txt)}</code></pre></div>
+    <div class="acoes"><button class="fechar" id="fechar">Fechar</button></div></div>`;
+  $("side").querySelector("[data-copy]").onclick=e=>copiar(e.currentTarget); $("fechar").onclick=fechar; };
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async e=>{ try{ const o=JSON.parse(await e.target.files[0].text()); done.clear(); (o.done||[]).filter(i=>nodes[i]).forEach(i=>done.add(i)); save(); paint(); roteiro(); }catch{ $("pct").textContent="Esse arquivo não é um progresso salvo do lab."; } };
+document.addEventListener("keydown",e=>{ if(["INPUT","SELECT"].includes(e.target.tagName)) return; if(e.key==="n") $("proximo").click(); if(e.key==="Escape") fechar(); });
+function aba(qual){
+  const aprender = qual==="aprender";
+  $("aba-mapa").setAttribute("aria-selected", !aprender); $("aba-aprender").setAttribute("aria-selected", aprender);
+  $("vista-mapa").hidden = aprender; $("vista-aprender").hidden = !aprender;
+  document.body.classList.toggle("aprendendo", aprender);
+  if(!aprender) setTimeout(()=>{ cy.resize(); cy.fit(36); },30);
+}
+const hashAtual = ()=>{ try{ return location.hash; }catch{ return ""; } };
+const trocaHash = h=>{ try{ history.replaceState(null,"",h || location.pathname); }catch{} };
+$("aba-mapa").onclick=()=>{ aba("mapa"); trocaHash(""); };
+$("aba-aprender").onclick=()=>{ aba("aprender"); trocaHash("#aprender"); };
+if(hashAtual()==="#aprender") aba("aprender");
+let rz; window.addEventListener("resize",()=>{ clearTimeout(rz); rz=setTimeout(render,300); });
+render();
+// O mapa interativo subiu: a versão estática (para sandbox sem JavaScript) sai de cena.
+document.body.classList.add("js-ok");
+// Link direto para um bloco: index.html#bloco=ingestao
+const alvo = hashAtual().match(/^#bloco=(\w+)/);
+if(alvo && mods[alvo[1]]){ abrir(alvo[1], true); showBloco(alvo[1]); enquadrar(alvo[1]); }
+</script>
+</body>
+</html>
