@@ -195,6 +195,73 @@ def dividir_sql(sql):
     return stmts
 
 
+# Marcador de célula no SQL do passo: "-- ## Título: descrição" abre uma célula nova com cabeçalho próprio.
+MARCADOR = re.compile(r"^\s*-- ## (?P<titulo>[^:]+?)(?::\s*(?P<desc>.*))?\s*$")
+# Statements cujo resultado o participante precisa ver: a célula fecha logo depois deles.
+COM_RESULTADO = re.compile(r"^\s*(SELECT|WITH|SHOW|DESC|DESCRIBE|LIST|LS|CALL|EXECUTE|EXPLAIN)\b", re.I)
+# Arremates sem resultado próprio (REFRESH, RESUME, FETCH): logo depois de um CALL/EXECUTE, entram na mesma célula.
+# Nunca depois de SELECT/SHOW: a célula mostra só o último resultado, e o da consulta se perderia.
+ARREMATE = re.compile(r"^\s*ALTER\s+(STAGE|DYNAMIC TABLE|TASK|GIT REPOSITORY)\s+\S+\s+(REFRESH|RESUME|FETCH)\b", re.I)
+ACAO = re.compile(r"^\s*(CALL|EXECUTE)\b", re.I)
+SCRIPTING = re.compile(r"^\s*(DECLARE|BEGIN)\s*$", re.I | re.M)
+
+
+def _primeiro_comando(st):
+    """Primeira linha que não é comentário nem vazia (o statement em si)."""
+    return next((l for l in st.splitlines() if l.strip() and not l.strip().startswith("--")), "")
+
+
+def agrupar_sql(sql):
+    """Junta os statements de um passo em células de atividade.
+    - "-- ## Título: descrição" abre uma célula nova (o marcador vira o cabeçalho markdown, não fica no SQL);
+    - sem marcador, statements seguidos ficam juntos (CREATE, GRANT, USE...);
+    - a célula fecha depois de um statement com resultado a mostrar (SELECT, SHOW, DESC, LIST, CALL, EXECUTE),
+      porque a célula SQL só exibe o resultado do último statement.
+    Devolve [(titulo, descricao, sql_da_celula)]."""
+    grupos, titulo, desc, atual = [], None, None, []
+
+    def fechar():
+        nonlocal atual, titulo, desc
+        corpo = "\n".join(atual).strip("\n")
+        if corpo.strip():
+            grupos.append((titulo, desc, corpo))
+        atual, titulo, desc = [], None, None
+
+    for st in dividir_sql(sql):
+        linhas, resto = st.splitlines(), []
+        for l in linhas:
+            m = MARCADOR.match(l)
+            if m:
+                fechar()
+                titulo, desc = m.group("titulo").strip(), (m.group("desc") or "").strip()
+            else:
+                resto.append(l)
+        st = "\n".join(resto)
+        if not st.strip():
+            continue
+        # Bloco de scripting (DECLARE/BEGIN ... END fora de $$) fica sozinho na célula: o separador de
+        # statements do cliente corta esses blocos no primeiro ';' interno.
+        if SCRIPTING.search(st) and "$$" not in st:
+            if atual:  # o que veio antes fica na célula anterior, com o título dela
+                fechar()
+            atual.append(st)
+            fechar()
+            continue
+        # Arremate logo depois de uma célula que terminou num CALL/EXECUTE: volta para ela.
+        if (not atual and grupos and ARREMATE.match(_primeiro_comando(st))
+                and ACAO.match(_primeiro_comando(dividir_sql(grupos[-1][2])[-1]))):
+            t, dsc, corpo = grupos.pop()
+            atual, titulo, desc = [corpo], t, dsc
+            atual.append(st)
+            fechar()
+            continue
+        atual.append(st)
+        if COM_RESULTADO.match(_primeiro_comando(st)):
+            fechar()
+    fechar()
+    return grupos
+
+
 def _cid(*partes):
     return hashlib.sha1("|".join(partes).encode()).hexdigest()[:8]
 
@@ -246,12 +313,11 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None):
     # No bloco 1 o WH_LAB ainda não existe: ele nasce no DEPLOY do DCM.
     if nid != "conta":
         wh = "COMPUTE_WH" if nid == "preparacao" else "WH_LAB"
+        cells.append(_md(_cid(nid, "ctx-md"), "### Contexto de trabalho\n\nA role, o warehouse e o banco do lab, numa célula só. "
+                         "Rode antes dos passos deste notebook.\n"))
         cells.append(_sql(_cid(nid, "ctx-sql"), f"{nid}_contexto",
-                          "-- Contexto de trabalho: a role, o warehouse e o banco do lab.\n"
-                          "USE ROLE LAB_ROLE;"))
-        cells.append(_sql(_cid(nid, "ctx-sql2"), f"{nid}_contexto_2", "USE SECONDARY ROLES NONE;"))
-        cells.append(_sql(_cid(nid, "ctx-sql3"), f"{nid}_contexto_3", f"USE WAREHOUSE {wh};"))
-        cells.append(_sql(_cid(nid, "ctx-sql4"), f"{nid}_contexto_4", "USE DATABASE VR_LAB;"))
+                          "-- Contexto de trabalho: a role dona do lab, só ela ativa na sessão, o warehouse e o banco.\n"
+                          f"USE ROLE LAB_ROLE;\nUSE SECONDARY ROLES NONE;\nUSE WAREHOUSE {wh};\nUSE DATABASE VR_LAB;"))
     for k, p in enumerate(passos, 1):
         nomes = {x["id"]: x["titulo"] for x in d["nos"]}
         deps = [nomes[x] for x in p.get("depende_de", [])]
@@ -266,7 +332,9 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None):
                          + (f"\nVem depois de: {', '.join(deps)}.\n" if deps else "")
                          + ("\n**Arquivos:** " + ", ".join(f"`{a}`" for a in arquivos_de([p])) + "\n" if arquivos_de([p]) else "")
                          + (f"\nPara ler depois:\n{docs}\n" if docs else "")))
-        for j, st in enumerate(dividir_sql(p["sql"]) if p.get("sql") else [], 1):
+        for j, (titulo_g, desc_g, st) in enumerate(agrupar_sql(p["sql"]) if p.get("sql") else [], 1):
+            if titulo_g:
+                cells.append(_md(_cid(nid, p["id"], "gmd", str(j)), f"### {titulo_g}\n\n{desc_g}\n" if desc_g else f"### {titulo_g}\n"))
             cells.append(_sql(_cid(nid, p["id"], "sql", str(j)), f"{p['id']}_{j}", st))
         if p.get("python"):
             cells.append(_py(_cid(nid, p["id"], "py"), p["python"]))

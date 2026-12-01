@@ -70,8 +70,8 @@ nos:
     dica: "Escolha Enterprise, AWS e a região US West (Oregon), a mesma do bucket. Em trial self-service as funções de IA, os Cortex Agents e o Snowflake Intelligence vêm bloqueados: cadastre um cartão em Admin > Billing (os créditos grátis continuam valendo) ou peça uma trial de evento ao instrutor."
     vantagem: "Conta pronta em minutos, sem infraestrutura, com US$ 400 de créditos."
     sql: |
-      -- Confira a conta, a região e quem você é.
-      SELECT CURRENT_ACCOUNT(), CURRENT_REGION(), CURRENT_USER(), CURRENT_ROLE();
+      -- ## Conferir a conta: a conta, a região, o seu usuário e a role da sessão.
+      SELECT CURRENT_ACCOUNT() AS conta, CURRENT_REGION() AS regiao, CURRENT_USER() AS usuario, CURRENT_ROLE() AS role;
     docs:
       - {titulo: "Trial accounts", url: "https://docs.snowflake.com/en/user-guide/admin-trial-account"}
 
@@ -86,41 +86,58 @@ nos:
     dica: "LAB_ROLE é a dona de tudo no VR_LAB. LAB_ANALISTA e LAB_EXECUTIVO são perfis de negócio para o bloco de governança: as três são suas, e você troca entre elas com USE ROLE."
     vantagem: "Menor privilégio desde o início: o ACCOUNTADMIN só cria o que é de conta, e o trabalho do dia a dia roda com uma role própria."
     sql: |
+      -- ## Roles do lab: cria as três roles do lab e concede todas ao seu usuário.
+      -- LAB_ROLE é a dona de tudo no banco VR_LAB; LAB_ANALISTA e LAB_EXECUTIVO são os perfis de negócio do bloco 5.
       USE ROLE ACCOUNTADMIN;
-      -- As roles do lab, todas concedidas a você.
       CREATE ROLE IF NOT EXISTS LAB_ROLE COMMENT = 'Snowday VR: dona do banco VR_LAB';
       CREATE ROLE IF NOT EXISTS LAB_ANALISTA COMMENT = 'Snowday VR: analista, vê só a carteira e PII parcial';
       CREATE ROLE IF NOT EXISTS LAB_EXECUTIVO COMMENT = 'Snowday VR: executivo, vê tudo sem PII';
+      -- Hierarquia: o SYSADMIN enxerga o que as roles do lab criarem.
       GRANT ROLE LAB_ROLE TO ROLE SYSADMIN;
       GRANT ROLE LAB_ANALISTA TO ROLE SYSADMIN;
       GRANT ROLE LAB_EXECUTIVO TO ROLE SYSADMIN;
+      -- As três roles ficam disponíveis para você (troque entre elas com USE ROLE).
       SET eu = CURRENT_USER();
       GRANT ROLE LAB_ROLE TO USER IDENTIFIER($eu);
       GRANT ROLE LAB_ANALISTA TO USER IDENTIFIER($eu);
       GRANT ROLE LAB_EXECUTIVO TO USER IDENTIFIER($eu);
-      -- O que a dona do lab pode fazer na conta.
+      
+      -- ## Privilégios de conta e warehouse de consumo: o que a LAB_ROLE pode fazer na conta e o warehouse dos perfis de negócio.
+      -- CREATE WAREHOUSE: o DCM cria o WH_LAB. EXECUTE TASK: o pipeline e a ingestão contínua. APPLY MASKING POLICY: o bloco 5.
+      USE ROLE ACCOUNTADMIN;
       GRANT CREATE WAREHOUSE, EXECUTE TASK, EXECUTE MANAGED TASK, APPLY MASKING POLICY ON ACCOUNT TO ROLE LAB_ROLE;
-      -- O banco do lab, de propriedade da LAB_ROLE.
-      CREATE DATABASE IF NOT EXISTS VR_LAB COMMENT = 'Snowday VR: banco do lab';
-      GRANT OWNERSHIP ON SCHEMA VR_LAB.PUBLIC TO ROLE LAB_ROLE COPY CURRENT GRANTS;
-      GRANT OWNERSHIP ON DATABASE VR_LAB TO ROLE LAB_ROLE COPY CURRENT GRANTS;
-      -- Warehouse de consumo dos perfis de negócio (dashboard, agente). Toda trial já tem o COMPUTE_WH.
+      -- O COMPUTE_WH já existe em toda trial: os perfis de negócio consultam nele (dashboard e agente).
       GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_ROLE;
       GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_ANALISTA;
       GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE LAB_EXECUTIVO;
-      -- Compute pool dos notebooks e do code bundle Spark.
+      
+      -- ## Banco do lab: cria o banco VR_LAB e passa a propriedade para a LAB_ROLE.
+      -- Daqui em diante, tudo dentro do banco é criado pela LAB_ROLE, não pelo ACCOUNTADMIN.
+      USE ROLE ACCOUNTADMIN;
+      CREATE DATABASE IF NOT EXISTS VR_LAB COMMENT = 'Snowday VR: banco do lab';
+      GRANT OWNERSHIP ON SCHEMA VR_LAB.PUBLIC TO ROLE LAB_ROLE COPY CURRENT GRANTS;
+      GRANT OWNERSHIP ON DATABASE VR_LAB TO ROLE LAB_ROLE COPY CURRENT GRANTS;
+      
+      -- ## Compute pool: as máquinas que rodam os notebooks e o code bundle Spark do bloco 4.
+      -- Liga sob demanda e desliga sozinho depois de 10 minutos sem uso.
+      USE ROLE ACCOUNTADMIN;
       CREATE COMPUTE POOL IF NOT EXISTS CP_LAB
         MIN_NODES = 1 MAX_NODES = 2 INSTANCE_FAMILY = CPU_X64_XS
         AUTO_SUSPEND_SECS = 600 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE
         COMMENT = 'Snowday VR: notebooks e code bundle';
       GRANT USAGE, MONITOR ON COMPUTE POOL CP_LAB TO ROLE LAB_ROLE;
-      -- Teto de créditos: avisa em 80% e suspende os warehouses em 100%.
+      
+      -- ## Limite de créditos: um resource monitor para o lab não gastar além do previsto.
+      -- Avisa em 80% e suspende os warehouses em 100% dos 50 créditos.
+      USE ROLE ACCOUNTADMIN;
       CREATE RESOURCE MONITOR IF NOT EXISTS RM_LAB
         WITH CREDIT_QUOTA = 50
         TRIGGERS ON 80 PERCENT DO NOTIFY
                  ON 100 PERCENT DO SUSPEND;
       ALTER ACCOUNT SET RESOURCE_MONITOR = RM_LAB;
-      -- Integração de e-mail do relatório agendado (passo opcional do bloco 6).
+      
+      -- ## Integração de e-mail: usada pelo relatório agendado (passo opcional do bloco 6).
+      USE ROLE ACCOUNTADMIN;
       CREATE NOTIFICATION INTEGRATION IF NOT EXISTS VR_EMAIL TYPE = EMAIL ENABLED = TRUE;
       GRANT USAGE ON INTEGRATION VR_EMAIL TO ROLE LAB_ROLE;
     checkpoint: "SHOW GRANTS TO ROLE LAB_ROLE;"
@@ -136,22 +153,27 @@ nos:
     depende_de: [c_conta]
     tempo_min: 5
     objetivo: "Ligar a conta ao repositório do lab no GitHub: as definições do DCM, os scripts e os documentos passam a ser lidos direto de lá."
-    dica: "Antes de rodar, troque <ORGANIZACAO> em repo_url pelo endereço que o instrutor passar. Repositório público não precisa de segredo; para um privado, crie um SECRET com um token do GitHub e passe em GIT_CREDENTIALS. Depois de um push, rode ALTER GIT REPOSITORY ... FETCH."
+    dica: "Antes de rodar, troque <ORGANIZACAO> no ORIGIN pelo endereço que o instrutor passar. Repositório público não precisa de segredo; para um privado, crie um SECRET com um token do GitHub e passe em GIT_CREDENTIALS. Depois de um push, rode ALTER GIT REPOSITORY ... FETCH."
     vantagem: "Uma cópia versionada dos arquivos do lab dentro da conta, sem copiar e colar e sem instalar nada."
     sql: |
+      -- ## Acesso ao GitHub: a API integration que libera a conta para ler repositórios do GitHub.
+      -- Só o ACCOUNTADMIN cria integrações; a LAB_ROLE recebe o uso.
       USE ROLE ACCOUNTADMIN;
-      -- Libera a conta para ler repositórios do GitHub.
       CREATE API INTEGRATION IF NOT EXISTS GIT_LAB
         API_PROVIDER = git_https_api
         API_ALLOWED_PREFIXES = ('https://github.com/')
         ENABLED = TRUE
         COMMENT = 'Snowday VR: leitura do repositório do lab';
       GRANT USAGE ON INTEGRATION GIT_LAB TO ROLE LAB_ROLE;
+      
+      -- ## Repositório do lab: o schema GIT e o Git repository com os arquivos do lab (DCM, scripts e documentos).
+      -- O FETCH traz a versão mais recente; rode de novo depois de cada push no GitHub.
       USE ROLE LAB_ROLE;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.GIT COMMENT = 'Repositório do lab';
-      -- Endereço do repositório do lab.
-      SET repo_url = 'https://github.com/<ORGANIZACAO>/snowday-vr.git';  -- troque pelo endereço que o instrutor passar
-      EXECUTE IMMEDIATE 'CREATE GIT REPOSITORY IF NOT EXISTS VR_LAB.GIT.SNOWDAY API_INTEGRATION = GIT_LAB ORIGIN = ''' || $repo_url || '''';
+      -- Troque <ORGANIZACAO> pelo endereço que o instrutor passar.
+      CREATE GIT REPOSITORY IF NOT EXISTS VR_LAB.GIT.SNOWDAY
+        API_INTEGRATION = GIT_LAB
+        ORIGIN = 'https://github.com/<ORGANIZACAO>/snowday-vr.git';
       ALTER GIT REPOSITORY VR_LAB.GIT.SNOWDAY FETCH;
     checkpoint: "LIST @VR_LAB.GIT.SNOWDAY/branches/main/dcm/lab/;"
     docs:
@@ -168,8 +190,10 @@ nos:
     dica: "Depois do DESC INTEGRATION, envie ao instrutor STORAGE_AWS_IAM_USER_ARN e STORAGE_AWS_EXTERNAL_ID: ele inclui os dois na trust policy da role na AWS. Até isso acontecer, o LIST falha com 'not authorized to perform: sts:AssumeRole'. Sem tempo para esperar? Use o plano B logo abaixo."
     vantagem: "Credencial da nuvem fora do código: o stage lê o bucket pela integração, sem chave de acesso."
     sql: |
+      -- ## Storage integration: a ponte com o bucket S3, sem chave de acesso no código.
+      -- A conta assume a IAM role do lab. O DESC no fim mostra os dois valores para enviar ao instrutor:
+      -- STORAGE_AWS_IAM_USER_ARN e STORAGE_AWS_EXTERNAL_ID.
       USE ROLE ACCOUNTADMIN;
-      -- A ponte com o bucket: a conta assume a IAM role do lab, sem chave de acesso no código.
       CREATE STORAGE INTEGRATION IF NOT EXISTS VR_S3
         TYPE = EXTERNAL_STAGE
         STORAGE_PROVIDER = 'S3'
@@ -178,11 +202,12 @@ nos:
         STORAGE_ALLOWED_LOCATIONS = ('s3://dpc-oregon/snowday/VR/')
         COMMENT = 'Snowday VR: bucket do lab';
       GRANT USAGE ON INTEGRATION VR_S3 TO ROLE LAB_ROLE;
-      -- Envie STORAGE_AWS_IAM_USER_ARN e STORAGE_AWS_EXTERNAL_ID ao instrutor.
       DESC INTEGRATION VR_S3;
+      
+      -- ## Stage do bucket: o schema RAW e o stage externo que lê o bucket pela integração.
+      -- Os dados chegam em <tabela>/<AAAA-MM-DD>/<HH-MI-SS>/, uma pasta por ingestão.
       USE ROLE LAB_ROLE;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
-      -- O bucket: <tabela>/<AAAA-MM-DD>/<HH-MI-SS>/.
       CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_VR
         URL = 's3://dpc-oregon/snowday/VR/'
         STORAGE_INTEGRATION = VR_S3
@@ -204,17 +229,24 @@ nos:
     dica: "Rode este passo em vez do anterior, nunca os dois. O resto do lab funciona igual: o stage continua VR_LAB.RAW.STG_VR. Para simular dados chegando, o passo de ingestão contínua grava um lote novo com a procedure."
     vantagem: "O lab não depende de nada fora da conta: a mesma procedure que alimenta o bucket roda aqui."
     sql: |
+      -- ## Stage interno no lugar do bucket: o schema RAW e um stage com o mesmo nome do stage do bucket.
+      -- O resto do lab não muda: tudo continua lendo VR_LAB.RAW.STG_VR.
       USE ROLE LAB_ROLE;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
-      -- Stage interno no lugar do bucket.
       CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_VR
         DIRECTORY = (ENABLE = TRUE)
         ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE')
         COMMENT = 'Plano B: dados gerados na própria conta';
-      -- A procedure do gerador, lida do repositório.
+      
+      -- ## Gerador de dados: cria a procedure GERAR_LOTE, a mesma que alimenta o bucket, lida do repositório.
+      -- O USING preenche o schema da procedure e o stage de destino.
+      USE ROLE LAB_ROLE;
       EXECUTE IMMEDIATE FROM @VR_LAB.GIT.SNOWDAY/branches/main/ingestao/sql/gerar_lote.sql
         USING (schema => 'VR_LAB.RAW', stage => 'VR_LAB.RAW.STG_VR');
-      -- Histórico: 12 meses fechados e o mês corrente (cerca de 30 segundos).
+      
+      -- ## Histórico: grava 12 meses fechados e o mês corrente no stage (cerca de 30 segundos).
+      -- Cerca de 550 mil transações, mais eventos, reclamações, empresas, estabelecimentos, beneficiários e recargas.
+      USE ROLE LAB_ROLE;
       USE WAREHOUSE COMPUTE_WH;
       CALL VR_LAB.RAW.GERAR_LOTE(CURRENT_TIMESTAMP()::TIMESTAMP_NTZ, 'seed', 600000, NULL);
       ALTER STAGE VR_LAB.RAW.STG_VR REFRESH;
@@ -231,6 +263,8 @@ nos:
     dica: "AI_PARSE_DOCUMENT exige stage interno com criptografia SSE, por isso os PDFs não ficam no bucket."
     vantagem: "Tudo o que os próximos blocos leem fica num só schema, o RAW."
     sql: |
+      -- ## Documentos: o stage interno dos PDFs de regras e contratos, copiados do repositório.
+      -- AI_PARSE_DOCUMENT exige stage interno com criptografia SSE, por isso os PDFs não ficam no bucket.
       USE ROLE LAB_ROLE;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
       CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_DOCS
@@ -240,6 +274,10 @@ nos:
       COPY FILES INTO @VR_LAB.RAW.STG_DOCS
         FROM @VR_LAB.GIT.SNOWDAY/branches/main/dados/docs/;
       ALTER STAGE VR_LAB.RAW.STG_DOCS REFRESH;
+      
+      -- ## Formatos de arquivo e categorias de MCC: como ler Parquet e JSON, e a tabela de categoria de cada estabelecimento.
+      -- O scanner vetorizado acelera a leitura de Parquet; STRIP_OUTER_ARRAY lê arrays JSON linha a linha.
+      USE ROLE LAB_ROLE;
       CREATE FILE FORMAT IF NOT EXISTS VR_LAB.RAW.FF_PARQUET TYPE = PARQUET USE_VECTORIZED_SCANNER = TRUE;
       CREATE FILE FORMAT IF NOT EXISTS VR_LAB.RAW.FF_JSON TYPE = JSON STRIP_OUTER_ARRAY = TRUE;
       -- Categoria de negócio de cada MCC (código do tipo de estabelecimento).
@@ -288,9 +326,11 @@ nos:
     dica: "PLAN é só leitura: mostra o que seria criado, alterado ou removido. Abra a pasta dcm/lab/ do repositório para ver as definições."
     vantagem: "Infraestrutura como código nativa, sem Terraform nem estado guardado fora do Snowflake."
     sql: |
+      -- ## Projeto DCM: o schema ADMIN e o objeto DCM PROJECT que guarda o estado da sua infraestrutura
       -- O projeto DCM fica no schema ADMIN, que você cria e passa a ser dono.
       CREATE SCHEMA IF NOT EXISTS VR_LAB.ADMIN;
       CREATE DCM PROJECT IF NOT EXISTS VR_LAB.ADMIN.LAB;
+      -- ## PLAN: o que o DEPLOY criaria, alteraria ou removeria, sem mudar nada
       -- Planeja a partir das definições do repositório (pasta dcm/lab/).
       EXECUTE DCM PROJECT VR_LAB.ADMIN.LAB
         PLAN
@@ -310,13 +350,15 @@ nos:
     dica: "Mudança declarativa: você escreve o estado final e o DCM calcula o ALTER necessário. Rodar o mesmo DEPLOY de novo não muda nada. Para nomear um deploy use DEPLOY AS \"nome\", mas o nome não pode se repetir no mesmo projeto."
     vantagem: "Menos erro humano ao promover de DEV para PRD. O warehouse nasce do código, sempre no tamanho XS que o projeto fixa."
     sql: |
+      -- ## DEPLOY: aplica as definições do repositório no banco VR_LAB
       EXECUTE DCM PROJECT VR_LAB.ADMIN.LAB
         DEPLOY
         FROM '@VR_LAB.GIT.SNOWDAY/branches/main/dcm/lab/';
+      -- ## Histórico de deploys: o warehouse do lab passa a valer e você vê cada deploy registrado
+      -- A partir daqui, o seu warehouse X-Small, criado pelo DEPLOY.
+      USE WAREHOUSE WH_LAB;
       -- Cada deploy fica registrado com número e alias.
       SHOW DEPLOYMENTS IN DCM PROJECT VR_LAB.ADMIN.LAB;
-      -- A partir daqui, o seu warehouse X-Small.
-      USE WAREHOUSE WH_LAB;
     checkpoint: "SHOW WAREHOUSES LIKE 'WH_LAB';"
 
   # ======================= 2. INGESTÃO =======================
@@ -331,6 +373,7 @@ nos:
     dica: "Cada ingestão grava uma pasta nova em <tabela>/<AAAA-MM-DD>/<HH-MI-SS>/. O REFRESH atualiza a directory table com o que chegou desde a última leitura."
     vantagem: "Você lê o bucket direto, sem ETL intermediário."
     sql: |
+      -- ## Arquivos por tabela: quantas ingestões, arquivos e MB chegaram de cada tabela
       -- Cada ingestão grava uma pasta <tabela>/<AAAA-MM-DD>/<HH-MI-SS>/.
       ALTER STAGE VR_LAB.RAW.STG_VR REFRESH;
       SELECT SPLIT_PART(RELATIVE_PATH, '/', 1) AS tabela,
@@ -341,6 +384,7 @@ nos:
         FROM DIRECTORY(@VR_LAB.RAW.STG_VR)
        GROUP BY 1
        ORDER BY 1;
+      -- ## Pastas de transações: cada lote numa pasta própria, por data e hora
       LIST @VR_LAB.RAW.STG_VR/transacoes/;
     docs:
       - {titulo: "CREATE STAGE", url: "https://docs.snowflake.com/en/sql-reference/sql/create-stage"}
@@ -356,12 +400,14 @@ nos:
     dica: "Com ENABLE_SCHEMA_EVOLUTION, uma coluna nova no arquivo vira coluna nova na tabela."
     vantagem: "Nenhum DDL escrito à mão, e a tabela acompanha mudanças no arquivo."
     sql: |
+      -- ## Schema detectado: colunas e tipos lidos dos próprios arquivos Parquet
       -- Colunas e tipos detectados nos arquivos.
       SELECT COLUMN_NAME, TYPE, NULLABLE
         FROM TABLE(INFER_SCHEMA(
           LOCATION => '@VR_LAB.RAW.STG_VR/transacoes/',
           FILE_FORMAT => 'VR_LAB.RAW.FF_PARQUET',
           IGNORE_CASE => TRUE));
+      -- ## Tabela bronze: criada com exatamente essas colunas, com evolução de schema ligada
       -- Cria a tabela bronze com exatamente essas colunas.
       CREATE TABLE IF NOT EXISTS VR_LAB.BRONZE.TRANSACOES
         USING TEMPLATE (
@@ -389,6 +435,7 @@ nos:
     dica: "O COPY lembra dos arquivos já carregados por 64 dias: rodar de novo não duplica dados."
     vantagem: "Carga paralela e idempotente, cobrada só pelo tempo de warehouse."
     sql: |
+      -- ## Carga do histórico: transações e dimensões do bucket para a bronze, mapeando colunas pelo nome
       -- Histórico de transações, mapeando colunas pelo nome.
       COPY INTO VR_LAB.BRONZE.TRANSACOES
         FROM @VR_LAB.RAW.STG_VR/transacoes/
@@ -431,10 +478,12 @@ nos:
     dica: "payload:dispositivo.so::STRING lê o JSON aninhado sem parser nem schema prévio."
     vantagem: "Esquema flexível, consultável com SQL comum."
     sql: |
+      -- ## Carga do JSON: cada evento numa coluna VARIANT, com o nome do arquivo de origem
       -- Os eventos chegam como JSON e ficam numa coluna VARIANT.
       COPY INTO VR_LAB.BRONZE.EVENTOS_APP (payload, arquivo)
         FROM (SELECT $1, METADATA$FILENAME FROM @VR_LAB.RAW.STG_VR/eventos_app/)
         FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_JSON');
+      -- ## Consulta ao JSON: campos aninhados lidos com a notação de caminho
       -- Notação de caminho lê campos aninhados.
       SELECT payload:tipo::STRING AS evento,
              payload:dispositivo.so::STRING AS sistema,
@@ -456,6 +505,7 @@ nos:
     dica: "O gerador grava uma pasta nova a cada lote (o loop do instrutor, ou a procedure no plano B). Rode o checkpoint e veja os arquivos novos em COPY_HISTORY. A EXECUTE TASK roda na hora, sem esperar os 5 minutos."
     vantagem: "Ingestão automática, sem orquestrador externo."
     sql: |
+      -- ## Lote novo (só no plano B): grava um lote na sua conta; com o bucket, o gerador do instrutor já grava
       -- Plano B (sem bucket): grave você mesmo um lote novo. Com o bucket, o gerador do instrutor já grava.
       EXECUTE IMMEDIATE $$
       BEGIN
@@ -466,6 +516,7 @@ nos:
         END IF;
       END;
       $$;
+      -- ## Task de ingestão: a cada 5 minutos carrega as pastas novas; nasce suspensa e é ligada aqui
       -- A cada 5 minutos, carrega as pastas novas de transacoes/. O COPY ignora o que já carregou.
       CREATE OR REPLACE TASK VR_LAB.BRONZE.TSK_INGESTAO_CONTINUA
         WAREHOUSE = WH_LAB
@@ -477,6 +528,7 @@ nos:
           MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
       -- Tasks nascem suspensas.
       ALTER TASK VR_LAB.BRONZE.TSK_INGESTAO_CONTINUA RESUME;
+      -- ## Execução imediata: roda a task agora, sem esperar o agendamento
       -- Uma execução imediata, para não esperar o agendamento.
       EXECUTE TASK VR_LAB.BRONZE.TSK_INGESTAO_CONTINUA;
     checkpoint: "SELECT FILE_NAME, ROW_COUNT, LAST_LOAD_TIME FROM TABLE(VR_LAB.INFORMATION_SCHEMA.COPY_HISTORY(TABLE_NAME => 'VR_LAB.BRONZE.TRANSACOES', START_TIME => DATEADD(hour, -2, CURRENT_TIMESTAMP()))) ORDER BY LAST_LOAD_TIME DESC;"
@@ -625,6 +677,7 @@ nos:
     dica: "TARGET_LAG = DOWNSTREAM: a tabela atualiza quando o pipeline pede (ALTER ... REFRESH no final deste arquivo), sem agenda própria. IF NOT EXISTS mantém as políticas que você aplicar no bloco de governança."
     vantagem: "A métrica é calculada uma vez, de forma declarativa e incremental, e o relatório só lê o resultado pronto."
     sql: |
+      -- ## Dynamic tables de relatório: tendência mensal, gasto por categoria e saldo por empresa
       CREATE DYNAMIC TABLE IF NOT EXISTS VR_LAB.GOLD.DT_TENDENCIA_MENSAL
         TARGET_LAG = DOWNSTREAM
         WAREHOUSE = WH_LAB
@@ -648,6 +701,7 @@ nos:
       AS
         SELECT mes, empresa_id, credito, gasto, saldo_nao_utilizado
           FROM VR_LAB.GOLD.SALDO_MENSAL;
+      -- ## Atualização: as três tabelas recalculadas com o que o Spark acabou de gravar
       -- Atualiza agora, com o que o Spark acabou de gravar.
       ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL REFRESH;
       ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA REFRESH;
@@ -669,8 +723,10 @@ nos:
     dica: "O bundle CB_TRANSFORMACOES veio no seu deploy do DCM, a partir da pasta code_bundles/transformacoes/ do repositório, com um arquivo por camada. A primeira execução espera o compute pool ligar (uns 3 minutos)."
     vantagem: "Os scripts deixam de ser arquivos soltos e viram uma unidade versionada com histórico de execuções."
     sql: |
+      -- ## Code bundle: o bundle CB_TRANSFORMACOES criado pelo DCM e suas versões
       -- O bundle e suas versões.
       SHOW CODE BUNDLES IN SCHEMA VR_LAB.ADMIN;
+      -- ## Execução avulsa: a gold Spark no compute pool do lab, fora do editor
       -- Execução avulsa da gold Spark no compute pool do lab. Se uma célula falhar, o erro diz qual.
       EXECUTE CODE BUNDLE VR_LAB.ADMIN.CB_TRANSFORMACOES
         ENTRYPOINT = 'gold_spark.ipynb'
@@ -700,7 +756,9 @@ nos:
     dica: "Abra dcm/lab/sources/definitions/pipeline.yml no Workspace: o Pipeline Builder mostra o mesmo grafo no editor visual."
     vantagem: "Visual para quem desenha, YAML para quem revisa."
     sql: |
+      -- ## Task graph: o grafo do pipeline declarado no pipeline.yml
       SHOW TASK GRAPHS IN DATABASE VR_LAB;
+      -- ## Tasks do grafo: uma por camada, mais a qualidade e o finalizer
       SHOW TASKS IN SCHEMA VR_LAB.ADMIN;
 
   - id: a_pb_run
@@ -715,7 +773,9 @@ nos:
     dica: "O finalizer roda sempre, até em falha: bom lugar para auditoria e notificação. Rode o histórico algumas vezes até as tarefas saírem de EXECUTING."
     vantagem: "Observabilidade de ponta a ponta sem Airflow."
     sql: |
+      -- ## Execução: roda o grafo inteiro agora
       EXECUTE TASK GRAPH VR_LAB.ADMIN.PIPELINE_VR_GRAPH;
+      -- ## Monitoramento: o estado de cada tarefa na última hora
       -- Estado de cada tarefa nas execuções da última hora.
       SELECT NAME, STATE, SCHEDULED_TIME, COMPLETED_TIME, ERROR_MESSAGE
         FROM TABLE(VR_LAB.INFORMATION_SCHEMA.TASK_HISTORY(
@@ -737,8 +797,10 @@ nos:
     dica: "A classificação sugere; você confere o resultado antes de aplicar a tag."
     vantagem: "Descoberta automática de PII, a base da conformidade com a LGPD."
     sql: |
+      -- ## Classificação: o Snowflake sugere, por coluna, a categoria de dado sensível
       -- Classifica a tabela e devolve, por coluna, a categoria sensível detectada.
       CALL SYSTEM$CLASSIFY('VR_LAB.BRONZE.BENEFICIARIOS', {'auto_tag': false});
+      -- ## Tag de PII: cria a tag e marca as colunas de CPF, nome e e-mail
       -- A sua tag de PII, no schema de governança do seu banco.
       CREATE TAG IF NOT EXISTS VR_LAB.GOVERNANCA.PII_TIPO
         ALLOWED_VALUES 'cpf', 'nome', 'email'
@@ -761,7 +823,8 @@ nos:
     dica: "A política decide pela role da sessão. Por isso o notebook roda USE SECONDARY ROLES NONE: com roles secundárias ligadas, a sua role pessoal continuaria ativa e tudo apareceria aberto."
     vantagem: "Uma política ligada à tag protege automaticamente toda coluna nova que receber a tag."
     sql: |
-      -- Uma única política para texto; o comportamento depende da role e do valor da tag.
+      -- ## Política de mascaramento: uma regra para todo texto marcado como PII, decidida pela role e pelo valor da tag.
+      -- Dono vê aberto; analista vê CPF parcial e o resto em hash; qualquer outra role vê asteriscos.
       CREATE OR REPLACE MASKING POLICY VR_LAB.GOVERNANCA.MASK_PII AS (val STRING) RETURNS STRING ->
         CASE
           WHEN IS_ROLE_IN_SESSION('LAB_ROLE') THEN val
@@ -773,14 +836,17 @@ nos:
         END;
       -- Ligando a política à tag, toda coluna marcada passa a ser protegida.
       ALTER TAG VR_LAB.GOVERNANCA.PII_TIPO SET MASKING POLICY VR_LAB.GOVERNANCA.MASK_PII;
-      -- Compare: mesma consulta, três roles.
+      -- ## Como dono: a mesma consulta com a LAB_ROLE, só ela ativa na sessão. Os dados aparecem abertos.
       USE SECONDARY ROLES NONE;
       SELECT cpf, nome, email FROM VR_LAB.BRONZE.BENEFICIARIOS LIMIT 5;
+      -- ## Como analista: CPF parcial, nome e e-mail em hash.
       USE ROLE LAB_ANALISTA;
       USE WAREHOUSE COMPUTE_WH;
       SELECT cpf, nome, email FROM VR_LAB.BRONZE.BENEFICIARIOS LIMIT 5;
+      -- ## Como executivo: todos os dados pessoais mascarados.
       USE ROLE LAB_EXECUTIVO;
       SELECT cpf, nome, email FROM VR_LAB.BRONZE.BENEFICIARIOS LIMIT 5;
+      -- ## De volta ao dono: a role e o warehouse do lab para o próximo passo.
       USE ROLE LAB_ROLE;
       USE WAREHOUSE WH_LAB;
     docs:
@@ -798,6 +864,8 @@ nos:
     dica: "A regra lê a carteira do seu schema GOVERNANCA (declarada no seu DCM): mudar a carteira não exige mudar a política. Como o pipeline faz TRUNCATE + append e cria as dynamic tables só se faltarem, a política continua lá depois de cada execução."
     vantagem: "A segurança está no dado e vale para SQL, BI, IA e apps."
     sql: |
+      -- ## Política de linhas: dono e executivo veem todas as empresas; o analista, só as da carteira.
+      -- A carteira vem da view GOVERNANCA.CARTEIRA, declarada no DCM.
       CREATE OR REPLACE ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA AS (emp STRING) RETURNS BOOLEAN ->
         IS_ROLE_IN_SESSION('LAB_ROLE')
         OR IS_ROLE_IN_SESSION('LAB_EXECUTIVO')
@@ -809,13 +877,16 @@ nos:
       ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
       ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
       ALTER DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA ADD ROW ACCESS POLICY VR_LAB.GOVERNANCA.RAP_CARTEIRA ON (empresa_id);
-      -- Compare a quantidade de empresas visíveis por role.
+      -- ## Como dono: quantas empresas a LAB_ROLE enxerga.
       SELECT 'dono' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      -- ## Como analista: só as empresas da carteira.
       USE ROLE LAB_ANALISTA;
       USE WAREHOUSE COMPUTE_WH;
       SELECT 'analista' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      -- ## Como executivo: todas as empresas.
       USE ROLE LAB_EXECUTIVO;
       SELECT 'executivo' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      -- ## De volta ao dono: a role e o warehouse do lab para o próximo passo.
       USE ROLE LAB_ROLE;
       USE WAREHOUSE WH_LAB;
     docs:
@@ -834,13 +905,16 @@ nos:
     dica: "Funções de IA são funções SQL: sem chave de API e sem mover dado para fora. Requer IA liberada na conta (trial com cartão ou de evento)."
     vantagem: "LLMs dentro do perímetro de governança."
     sql: |
+      -- ## AI_CLASSIFY: o tipo de cada estabelecimento a partir do nome
       SELECT nome_fantasia,
              AI_CLASSIFY(nome_fantasia, ['restaurante', 'supermercado', 'padaria', 'farmácia', 'transporte', 'outros']):labels[0]::STRING AS tipo
         FROM VR_LAB.BRONZE.ESTABELECIMENTOS
        LIMIT 20;
+      -- ## AI_SENTIMENT: o sentimento de cada reclamação
       SELECT texto, AI_SENTIMENT(texto):categories[0]:sentiment::STRING AS sentimento
         FROM VR_LAB.BRONZE.RECLAMACOES
        LIMIT 20;
+      -- ## AI_AGG: os principais motivos de reclamação, resumidos em português
       SELECT AI_AGG(texto, 'Liste em português os três principais motivos de reclamação') AS resumo
         FROM VR_LAB.BRONZE.RECLAMACOES;
     docs:
@@ -857,6 +931,7 @@ nos:
     dica: "Consulte a semantic view como analista: a row access policy da gold continua valendo."
     vantagem: "A base que o Cortex Analyst e os agentes usam para responder em português."
     sql: |
+      -- ## Semantic view: tabelas, fatos, dimensões e métricas de negócio descritos uma vez
       CREATE OR REPLACE SEMANTIC VIEW VR_LAB.GOLD.SV_BENEFICIOS
         TABLES (
           gasto AS VR_LAB.GOLD.GASTO_MENSAL PRIMARY KEY (empresa_id, categoria, mes)
@@ -875,9 +950,11 @@ nos:
           gasto.gasto_total AS SUM(gasto.valor_gasto) COMMENT = 'Gasto total em reais',
           gasto.ticket_medio AS SUM(gasto.valor_gasto) / NULLIF(SUM(gasto.qtd_transacoes), 0) COMMENT = 'Valor médio por transação'
         );
+      -- ## Consulta às métricas: gasto total e ticket médio por categoria, sem escrever joins
       SELECT * FROM SEMANTIC_VIEW(VR_LAB.GOLD.SV_BENEFICIOS
         DIMENSIONS gasto.categoria METRICS gasto.gasto_total, gasto.ticket_medio)
        ORDER BY gasto_total DESC;
+      -- ## Permissões: analista e executivo passam a consultar a semantic view
       GRANT SELECT ON SEMANTIC VIEW VR_LAB.GOLD.SV_BENEFICIOS TO ROLE LAB_ANALISTA;
       GRANT SELECT ON SEMANTIC VIEW VR_LAB.GOLD.SV_BENEFICIOS TO ROLE LAB_EXECUTIVO;
     docs:
@@ -895,11 +972,13 @@ nos:
     dica: "O Cortex Search combina busca vetorial e por palavra-chave, totalmente gerenciado. Requer IA liberada na conta."
     vantagem: "Busca sobre documentos pronta, sem montar banco vetorial."
     sql: |
+      -- ## Extração dos PDFs: o texto de cada documento com AI_PARSE_DOCUMENT
       CREATE OR REPLACE TABLE VR_LAB.GOLD.DOCUMENTOS AS
         SELECT RELATIVE_PATH AS arquivo,
                AI_PARSE_DOCUMENT(TO_FILE('@VR_LAB.RAW.STG_DOCS', RELATIVE_PATH), {'mode': 'LAYOUT'}):content::STRING AS texto
           FROM DIRECTORY(@VR_LAB.RAW.STG_DOCS)
          WHERE RELATIVE_PATH ILIKE '%.pdf';
+      -- ## Serviço de busca: o índice gerenciado sobre o texto dos documentos
       CREATE OR REPLACE CORTEX SEARCH SERVICE VR_LAB.GOLD.CSS_REGRAS
         ON texto
         ATTRIBUTES arquivo
@@ -921,6 +1000,7 @@ nos:
     dica: "Depois de criar, abra Snowflake Intelligence e faça a mesma pergunta como analista e como executivo. O agente consulta no COMPUTE_WH, que as três roles do lab podem usar. Requer IA liberada na conta."
     vantagem: "Autoatendimento conversacional para o RH do cliente e para o executivo."
     sql: |
+      -- ## Agente: responde sobre dados (semantic view) e regras (Cortex Search) na mesma conversa
       CREATE OR REPLACE AGENT VR_LAB.GOLD.AGENTE_VR
         COMMENT = 'Assistente de benefícios VR'
         FROM SPECIFICATION $$
@@ -935,6 +1015,7 @@ nos:
           dados_beneficios: {semantic_view: VR_LAB.GOLD.SV_BENEFICIOS, execution_environment: {type: warehouse, warehouse: COMPUTE_WH}}
           regras_pat: {name: VR_LAB.GOLD.CSS_REGRAS, max_results: 5}
         $$;
+      -- ## Permissões: analista e executivo usam o mesmo agente, cada um com os dados que a sua role vê
       -- O analista e o executivo usam o mesmo agente; os dados que ele mostra seguem a role de quem pergunta.
       GRANT USAGE ON AGENT VR_LAB.GOLD.AGENTE_VR TO ROLE LAB_ANALISTA;
       GRANT USAGE ON AGENT VR_LAB.GOLD.AGENTE_VR TO ROLE LAB_EXECUTIVO;
@@ -993,6 +1074,7 @@ nos:
     dica: "No arquivo .dash, use Publish artifact e adicione a role LAB_EXECUTIVO com Can view. O executivo usa o COMPUTE_WH, liberado no bloco 0."
     vantagem: "Publicação com um link só, sem exportar planilha. O artefato roda com as permissões de quem abre."
     sql: |
+      -- ## Permissões: executivo e analista leem as três tabelas de relatório
       GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL TO ROLE LAB_EXECUTIVO;
       GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA TO ROLE LAB_EXECUTIVO;
       GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA TO ROLE LAB_EXECUTIVO;
@@ -1000,10 +1082,12 @@ nos:
       GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_TENDENCIA_MENSAL TO ROLE LAB_ANALISTA;
       GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_GASTO_CATEGORIA TO ROLE LAB_ANALISTA;
       GRANT SELECT ON DYNAMIC TABLE VR_LAB.GOLD.DT_SALDO_EMPRESA TO ROLE LAB_ANALISTA;
+      -- ## Como executivo: o que ele vai ver no dashboard publicado
       -- Confira o que o executivo vai ver.
       USE ROLE LAB_EXECUTIVO;
       USE WAREHOUSE COMPUTE_WH;
       SELECT COUNT(DISTINCT empresa_id) AS empresas, SUM(gasto) AS gasto FROM VR_LAB.GOLD.DT_TENDENCIA_MENSAL;
+      -- ## De volta ao dono: a role e o warehouse do lab
       USE ROLE LAB_ROLE;
       USE WAREHOUSE WH_LAB;
     docs:
@@ -1021,10 +1105,13 @@ nos:
     dica: "O envio só funciona para e-mails verificados de usuários da conta: troque <seu e-mail verificado> antes de rodar. A task nasce suspensa; ligue só quando quiser receber."
     vantagem: "O resumo chega a quem precisa, sem ninguém lembrar de abrir o dashboard."
     sql: |
+      -- ## Task do relatório: monta o resumo do mês e envia por e-mail nos dias úteis às 8h
       CREATE OR REPLACE TASK VR_LAB.GOLD.TSK_RELATORIO_DIARIO
         WAREHOUSE = WH_LAB
         SCHEDULE = 'USING CRON 0 8 * * MON-FRI America/Sao_Paulo'
       AS
+      -- O corpo em EXECUTE IMMEDIATE $$...$$: blocos DECLARE/BEGIN soltos não rodam em célula SQL do notebook.
+      EXECUTE IMMEDIATE $$
       DECLARE
         corpo STRING;
       BEGIN
@@ -1035,7 +1122,8 @@ nos:
                            GROUP BY categoria));
         CALL SYSTEM$SEND_EMAIL('VR_EMAIL', '<seu e-mail verificado>', 'Resumo diário de benefícios', :corpo);
       END;
-      -- Teste agora; depois ligue o agendamento com ALTER TASK ... RESUME.
+      $$;
+      -- ## Teste: envia o e-mail agora; o agendamento só liga com ALTER TASK ... RESUME
       EXECUTE TASK VR_LAB.GOLD.TSK_RELATORIO_DIARIO;
     docs:
       - {titulo: "Enviar e-mail", url: "https://docs.snowflake.com/en/user-guide/notifications/email-stored-procedures"}
@@ -1066,10 +1154,12 @@ nos:
     dica: "Warehouse XS com auto-suspend de 60 s: o custo acompanha o uso."
     vantagem: "Cobrança por uso, transparente."
     sql: |
+      -- ## Créditos: o consumo do warehouse do lab no último dia
       SELECT WAREHOUSE_NAME, SUM(CREDITS_USED) AS creditos
         FROM TABLE(INFORMATION_SCHEMA.WAREHOUSE_METERING_HISTORY(DATEADD(day, -1, CURRENT_DATE())))
        WHERE WAREHOUSE_NAME = 'WH_LAB'
        GROUP BY ALL;
+      -- ## Consultas: os tipos de comando que mais tempo levaram
       SELECT QUERY_TYPE, COUNT(*) AS consultas, ROUND(SUM(TOTAL_ELAPSED_TIME) / 1000, 1) AS segundos
         FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_WAREHOUSE(WAREHOUSE_NAME => 'WH_LAB', RESULT_LIMIT => 10000))
        GROUP BY 1
@@ -1089,6 +1179,7 @@ nos:
     dica: "Remoção irreversível. O DROP DATABASE leva junto o projeto DCM, as tabelas, as políticas e o pipeline. Não use o PURGE do DCM aqui: ele tenta apagar o schema GOVERNANCA antes de soltar as políticas das tabelas e falha. As integrações VR_S3 e GIT_LAB ficam: recriar a VR_S3 muda o external ID e exige nova trust policy na AWS."
     vantagem: "Conta limpa em poucos comandos, sem objeto esquecido gastando crédito."
     sql: |
+      -- ## Remoção: o banco do lab e o que ele criou fora do banco (warehouse, compute pool e roles)
       USE ROLE ACCOUNTADMIN;
       -- O banco inteiro: projeto DCM, schemas, tabelas, políticas, tasks e o repositório.
       DROP DATABASE IF EXISTS VR_LAB;
