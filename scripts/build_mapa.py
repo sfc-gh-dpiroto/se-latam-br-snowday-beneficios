@@ -373,7 +373,7 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None, s
         if p.get("consultas"):
             # Consultas para colar fora do notebook (ex.: blocos de dashboard com {{ filter() }}): só leitura.
             cells.append(_md(_cid(nid, p["id"], "cons"),
-                             "Consultas para colar nos blocos (não são executadas neste notebook):\n\n```sql\n"
+                             p.get("consultas_titulo", "Consultas para colar nos blocos (não são executadas neste notebook):") + "\n\n```sql\n"
                              + p["consultas"].strip() + "\n```\n"))
         if p.get("checkpoint"):
             cells.append(_sql(_cid(nid, p["id"], "chk"), f"{p['id']}_conferir", "-- Confira o resultado deste passo.\n" + p["checkpoint"]))
@@ -410,7 +410,7 @@ def estatico(d):
                   ('<ol class="roteiro">' + "".join(f"<li>{e(t)}</li>" for t in n["roteiro"]) + "</ol>") if n.get("roteiro") else "",
                   f'<p><strong>Por que vale a pena.</strong> {e(n["vantagem"])}</p>',
                   f'<div class="nota"><strong>Dica.</strong> {e(n["dica"])}</div>']
-        for rot, campo in (("Comando", "sql"), ("Python", "python"), ("Consultas para os blocos do dashboard", "consultas"), ("Como conferir", "checkpoint")):
+        for rot, campo in (("Comando", "sql"), ("Python", "python"), (n.get("consultas_titulo", "Consultas para os blocos do dashboard").rstrip(":"), "consultas"), ("Como conferir", "checkpoint")):
             if n.get(campo):
                 partes.append(f'<h5>{rot}</h5><pre><code>{e(n[campo].strip())}</code></pre>')
         if arquivos_de([n]):

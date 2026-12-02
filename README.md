@@ -7,7 +7,7 @@ Os dados sintéticos ficam num bucket S3 público, uma pasta por tabela, gravado
 ## Para o participante: nada para instalar
 
 1. Abra `mapa/index.html` no navegador. É um arquivo só, que funciona offline. O progresso fica salvo no próprio navegador, e **Salvar progresso** leva o progresso para outra máquina.
-2. No Snowsight, em **Workspaces**, crie um workspace a partir do repositório do lab e abra os notebooks `notebooks/00_conta.ipynb` a `10_agente.ipynb`, na ordem. A história: preparar a conta, ingerir, processar bronze, silver e gold, montar e agendar o pipeline, orquestrar com tasks, governar, voltar no tempo, entregar relatórios e um agente.
+2. No Snowsight, em **Workspaces**, crie um workspace a partir do repositório do lab e abra os notebooks `notebooks/00_conta.ipynb` a `09_agente.ipynb`, na ordem. A história: preparar a conta, ingerir, processar bronze, silver e gold, montar e agendar o pipeline, orquestrar com tasks, governar, voltar no tempo, entregar relatórios e um agente.
 3. O capítulo 0 prepara a trial:
    - as roles de negócio `LAB_ANALISTA` e `LAB_DIRETOR` (o resto do lab roda como ACCOUNTADMIN);
    - o banco `VR_LAB`;
@@ -57,12 +57,11 @@ Não edite os arquivos gerados à mão (`notebooks/`, `mapa/index.html`): altere
 | 3b. Silver com SQL | `notebooks/03b_silver_sql.ipynb` | — |
 | 3c. Silver com Spark | `notebooks/03c_silver_spark.ipynb` | — |
 | 4. Gold com Dynamic Tables | `notebooks/04_gold.ipynb` | — |
-| 5. Pipeline | `notebooks/05_pipeline.ipynb` | — |
-| 6. Orquestração | `notebooks/06_orquestracao.ipynb` | — |
-| 7. Governança | `notebooks/07_governanca.ipynb` | — |
-| 8. Time Travel e Clone | `notebooks/08_time_travel.ipynb` | — |
-| 9. Relatórios | `notebooks/09_relatorios.ipynb` | — |
-| 10. Agente | `notebooks/10_agente.ipynb` | — |
+| 5. Orquestração | `notebooks/05_orquestracao.ipynb` | — |
+| 6. Governança | `notebooks/06_governanca.ipynb` | — |
+| 7. Time Travel e Clone | `notebooks/07_time_travel.ipynb` | — |
+| 8. Relatórios | `notebooks/08_relatorios.ipynb` | — |
+| 9. Agente | `notebooks/09_agente.ipynb` | — |
 | 99. Resultado | `notebooks/99_resultado.ipynb` | — |
 <!-- blocos:fim -->
 
@@ -85,7 +84,7 @@ cd streamlit/dashboard_gold && pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Conecta com o seu usuário da trial e permite trocar entre as roles `ACCOUNTADMIN`, `LAB_ANALISTA` e `LAB_DIRETOR`. As máscaras e a row access policy do capítulo 7 mudam o que cada uma enxerga. O mesmo painel existe como dashboard nativo do Workspace, no capítulo 9.
+Conecta com o seu usuário da trial e permite trocar entre as roles `ACCOUNTADMIN`, `LAB_ANALISTA` e `LAB_DIRETOR`. As máscaras e a row access policy do capítulo 6 mudam o que cada uma enxerga. O mesmo painel existe como dashboard nativo do Workspace, no capítulo 8.
 
 ## Segredos
 

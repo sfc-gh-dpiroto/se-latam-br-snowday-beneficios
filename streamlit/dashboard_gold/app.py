@@ -40,7 +40,7 @@ st.title("Gasto, categorias e saldo dos benefícios")
 with st.container(horizontal=True, vertical_alignment="bottom"):
     perfil = st.segmented_control(
         "Ver como", list(gold.PERFIS), default="ACCOUNTADMIN", key="perfil", required=True,
-        help="Cada perfil conecta com uma role diferente. A row access policy do capítulo 7 decide quais empresas aparecem.",
+        help="Cada perfil conecta com uma role diferente. A row access policy do capítulo 6 decide quais empresas aparecem.",
     )
     if st.button("Atualizar", icon=":material/refresh:", key="atualizar"):
         carregar.clear()
@@ -54,7 +54,7 @@ except Exception as e:  # noqa: BLE001 - o detalhe vai para o terminal, a tela e
     if "does not exist or not authorized" in msg:
         st.warning(
             "Esta role ainda não lê as Dynamic Tables da Gold. Crie as tabelas no passo **As visões da gold** "
-            "(notebook 04) e conceda o acesso no passo **Dar acesso às roles de negócio** (notebook 07).",
+            "(notebook 04) e conceda o acesso no passo **Dar acesso às roles de negócio** (notebook 06).",
             title=f"Gold indisponível para o perfil {perfil.lower()}",
         )
     elif "password" in msg or "authentication" in msg or "jwt" in msg:

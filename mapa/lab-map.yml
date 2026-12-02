@@ -28,7 +28,7 @@ meta:
   proximos:
     - titulo: "Code Bundles"
       cor: "#6E5A87"
-      descricao: "O que o botão Schedule criou no capítulo 5: um objeto versionado que empacota notebooks e scripts e roda sem interface, em warehouse ou compute pool. Tasks, Airflow e CI/CD chamam o mesmo bundle com EXECUTE CODE BUNDLE."
+      descricao: "O que você criou no capítulo 5 com CREATE CODE BUNDLE: um objeto versionado que empacota notebooks e scripts e roda sem interface, em warehouse ou compute pool. Tasks, Airflow e CI/CD chamam o mesmo bundle com EXECUTE CODE BUNDLE."
       links:
         - {tipo: doc, titulo: "Code Bundles: visão geral", url: "https://docs.snowflake.com/en/developer-guide/code-bundles/code-bundles"}
         - {tipo: doc, titulo: "Agendar um notebook do Workspace", url: "https://docs.snowflake.com/en/user-guide/ui-snowsight/notebooks-in-workspaces/notebooks-in-workspaces-schedule"}
@@ -92,35 +92,30 @@ modulos:
     cor: "#5B7F3A"
     notebook: "04_gold.ipynb"
     descricao: "A gold responde perguntas de negócio. Cada visão é uma Dynamic Table: você declara o SELECT e o Snowflake mantém o resultado."
-  - id: pipeline
-    nome: "5. Pipeline"
-    cor: "#6E5A87"
-    notebook: "05_pipeline.ipynb"
-    descricao: "O pipeline referencia os notebooks que você já tem: as etapas em ordem e o botão Schedule do Snowsight, que empacota a pasta notebooks num code bundle."
   - id: orquestracao
-    nome: "6. Orquestração"
+    nome: "5. Orquestração"
     cor: "#4F6D8F"
-    notebook: "06_orquestracao.ipynb"
-    descricao: "Um grafo de tasks encadeia ingestão, um notebook por task (silver e gold) e a qualidade, com um finalizer que roda sempre. Sem escrever código novo."
+    notebook: "05_orquestracao.ipynb"
+    descricao: "O pipeline reúne os notebooks que você já tem: as etapas em ordem, um code bundle criado por código e um grafo de tasks (ingestão, um notebook por task e a qualidade) com um finalizer que roda sempre."
   - id: governanca
-    nome: "7. Governança"
+    nome: "6. Governança"
     cor: "#A4493D"
-    notebook: "07_governanca.ipynb"
+    notebook: "06_governanca.ipynb"
     descricao: "Dados sensíveis protegidos por perfil: o analista e o diretor veem coisas diferentes na mesma tabela."
   - id: timetravel
-    nome: "8. Time Travel e Clone"
+    nome: "7. Time Travel e Clone"
     cor: "#2F6F6F"
-    notebook: "08_time_travel.ipynb"
+    notebook: "07_time_travel.ipynb"
     descricao: "Um UPDATE errado na silver e a volta no tempo para corrigir: consulta histórica, clone sem custo de armazenamento e UNDROP."
   - id: relatorios
-    nome: "9. Relatórios"
+    nome: "8. Relatórios"
     cor: "#5E6B63"
-    notebook: "09_relatorios.ipynb"
+    notebook: "08_relatorios.ipynb"
     descricao: "Dashboard no Workspace, IA em SQL e relatório por e-mail, tudo sobre a gold e sob as mesmas políticas."
   - id: agente
-    nome: "10. Agente"
+    nome: "9. Agente"
     cor: "#7A4E8C"
-    notebook: "10_agente.ipynb"
+    notebook: "09_agente.ipynb"
     descricao: "Perguntas em português sobre os dados e sobre as regras do PAT, com semantic view, Cortex Search e um agente."
 
   - id: resultado
@@ -201,7 +196,7 @@ nos:
                  ON 100 PERCENT DO SUSPEND;
       ALTER ACCOUNT SET RESOURCE_MONITOR = RM_LAB;
 
-      -- ## Integração de e-mail: usada pelo relatório agendado (passo opcional do capítulo 9).
+      -- ## Integração de e-mail: usada pelo relatório agendado (passo opcional do capítulo 8).
       CREATE NOTIFICATION INTEGRATION IF NOT EXISTS VR_EMAIL TYPE = EMAIL ENABLED = TRUE;
     checkpoint: "SHOW SCHEMAS IN DATABASE VR_LAB;"
     docs:
@@ -984,16 +979,16 @@ nos:
        WHERE f.tipo IS DISTINCT FROM e.tipo;
     checkpoint: "SELECT * FROM VR_LAB.GOLD.GASTO_MENSAL ORDER BY mes DESC, gasto DESC LIMIT 10;"
 
-  # ======================= 5. PIPELINE =======================
-  - id: p_arquivos
-    modulo: pipeline
+  # ======================= 5. ORQUESTRAÇÃO =======================
+  - id: o_arquivos
+    modulo: orquestracao
     trilha: aluno
     titulo: "Os arquivos do pipeline"
     feature: "Notebooks como etapas"
     depende_de: [g_conferir]
     tempo_min: 5
     objetivo: "Listar, em ordem, as etapas do pipeline e o arquivo que executa cada uma. O pipeline não tem código novo: ele referencia os notebooks que você já rodou nos capítulos 3 e 4."
-    dica: "A ingestão e a qualidade são SQL direto, que vira task no próximo capítulo. A silver tem três notebooks independentes, que podem rodar em paralelo, e a gold só começa depois dos três. Cada notebook cria as próprias tabelas e roda sozinho."
+    dica: "A ingestão e a qualidade são SQL direto, que vira task no próximo capítulo. A silver tem três notebooks independentes, que podem rodar em paralelo, e a gold só começa depois dos três. Cada notebook cria as próprias tabelas e roda sozinho. A tabela é só o roteiro: o grafo de tasks mais abaixo é quem executa."
     vantagem: "O código tem um dono só: o notebook. O pipeline apenas aponta para ele, e o que você testou na mão é exatamente o que roda agendado."
     sql: |
       -- ## Etapas do pipeline: a ordem de execução e o arquivo de cada etapa.
@@ -1009,39 +1004,44 @@ nos:
       SELECT * FROM VR_LAB.ADMIN.PIPELINE_ETAPAS ORDER BY ordem, etapa;
     checkpoint: "SELECT COUNT(*) AS etapas, COUNT_IF(arquivo LIKE '%.ipynb') AS notebooks FROM VR_LAB.ADMIN.PIPELINE_ETAPAS;"
 
-  - id: p_agendar
-    modulo: pipeline
+  - id: o_bundle
+    modulo: orquestracao
     trilha: aluno
-    titulo: "Agendar pelo Snowsight"
-    feature: "Notebook Schedule + Code Bundle"
-    depende_de: [p_arquivos]
+    titulo: "Criar o code bundle"
+    feature: "Code Bundle (CREATE CODE BUNDLE)"
+    depende_de: [o_arquivos]
     tempo_min: 10
-    objetivo: "Empacotar a pasta notebooks num code bundle com o botão Schedule do Snowsight. O formulário cria o code bundle e uma task que executa o notebook aberto; o code bundle é o que as tasks do próximo capítulo vão executar, um arquivo por vez."
+    objetivo: "Empacotar os notebooks do repositório num code bundle, por código: é o objeto que as tasks vão executar, um arquivo por vez."
     roteiro:
-      - "Abra o notebook 05_pipeline.ipynb no Workspace. O arquivo executado pela task é o notebook aberto, por isso o formulário não tem campo de entrypoint."
-      - "Na barra do notebook, clique em Schedule. Task name: pode manter o nome sugerido (05_pipeline_task_...). Owner role: ACCOUNTADMIN. Execute as user: desligado."
-      - "Location: VR_LAB e ADMIN."
-      - "Frequency: a frequência é obrigatória. Escolha Custom e o cron 0 0 1 1 * (uma vez por ano), com o fuso de São Paulo. Quem dispara o pipeline neste lab é o grafo do próximo capítulo; esta task só existe como efeito colateral do formulário."
-      - "Em Advanced settings: Code bundle name PIPELINE_VR e Source folder notebooks, a pasta do repositório com todos os notebooks do lab."
-      - "Arguments: deixe vazio. Runtime variant: CPU e o runtime sugerido. Se o formulário pedir compute pool e warehouse, use CP_LAB e WH_LAB."
-      - "Clique em Create. Depois, rode a primeira célula abaixo para ver o nome exato da task criada e suspenda-a com ALTER TASK VR_LAB.ADMIN.\"<nome da task>\" SUSPEND, para ela não rodar sozinha."
-    dica: "Um code bundle é o objeto que o Snowflake usa para rodar notebooks e scripts sem interface. Uma task só executa um notebook do Workspace por meio dele (EXECUTE CODE BUNDLE ... ENTRYPOINT), por isso este passo vem antes da orquestração. O Schedule sempre cria uma task, e o code bundle PIPELINE_VR contém todos os notebooks da pasta, não só o 05."
-    vantagem: "De notebooks interativos a trabalhos agendáveis sem escrever YAML, sem DCM e sem sair do Snowsight."
+      - "Rode as células abaixo: elas copiam os notebooks do repositório do lab para um stage interno."
+      - "No Workspace, crie um arquivo SQL (Create > SQL file), cole o comando CREATE CODE BUNDLE mostrado abaixo e rode. A criação de code bundle não roda em célula de notebook."
+      - "Confira com SHOW CODE BUNDLES, na última célula deste passo."
+    consultas_titulo: "Rode este comando em um arquivo SQL do Workspace (não é executado neste notebook):"
+    consultas: |
+      CREATE OR REPLACE CODE BUNDLE VR_LAB.ADMIN.PIPELINE_VR
+        FROM '@VR_LAB.ADMIN.STG_BUNDLE'
+        COMMENT = 'Notebooks do pipeline do lab';
+    dica: "Uma task só executa um notebook do Workspace por meio de um code bundle (EXECUTE CODE BUNDLE ... ENTRYPOINT). Aqui o bundle é criado por código, a partir dos notebooks do repositório, para o grafo controlar tudo. Pela interface gráfica o resultado é parecido: o botão Schedule do notebook (Schedule a task) cria o bundle, mas também uma task com frequência obrigatória, que depois você teria de suspender."
+    vantagem: "O bundle fica versionado a partir do repositório: atualizar os notebooks e rodar o COPY FILES de novo basta para o pipeline usar a versão nova."
     sql: |
-      -- ## A task criada pelo Schedule: o nome gerado e o estado dela. Suspenda-a, pois o pipeline roda pelo grafo do próximo capítulo.
-      SHOW TASKS LIKE '05_pipeline_task%' IN SCHEMA VR_LAB.ADMIN;
+      -- ## Stage do bundle: copia os notebooks do repositório para um stage interno, de onde o code bundle é criado.
+      CREATE STAGE IF NOT EXISTS VR_LAB.ADMIN.STG_BUNDLE COMMENT = 'Notebooks do code bundle PIPELINE_VR';
+      REMOVE @VR_LAB.ADMIN.STG_BUNDLE;
+      COPY FILES INTO @VR_LAB.ADMIN.STG_BUNDLE
+        FROM @VR_LAB.GIT.SNOWDAY/branches/main/notebooks/;
+      LIST @VR_LAB.ADMIN.STG_BUNDLE;
     checkpoint: "SHOW CODE BUNDLES IN SCHEMA VR_LAB.ADMIN;"
     docs:
-      - {titulo: "Agendar um notebook do Workspace", url: "https://docs.snowflake.com/en/user-guide/ui-snowsight/notebooks-in-workspaces/notebooks-in-workspaces-schedule"}
+      - {titulo: "CREATE CODE BUNDLE", url: "https://docs.snowflake.com/en/sql-reference/sql/create-code-bundle"}
       - {titulo: "Code Bundles", url: "https://docs.snowflake.com/en/developer-guide/code-bundles/code-bundles"}
+      - {titulo: "Agendar um notebook do Workspace", url: "https://docs.snowflake.com/en/user-guide/ui-snowsight/notebooks-in-workspaces/notebooks-in-workspaces-schedule"}
 
-  # ======================= 6. ORQUESTRAÇÃO =======================
   - id: o_qualidade
     modulo: orquestracao
     trilha: aluno
     titulo: "A tabela de qualidade"
     feature: "Tabela de auditoria"
-    depende_de: [p_agendar]
+    depende_de: [o_bundle]
     tempo_min: 3
     objetivo: "Criar a tabela onde o pipeline vai registrar cada verificação de qualidade que fizer."
     dica: "Cada linha diz o que foi verificado, o esperado, o obtido e se confere. É a trilha de auditoria de cada execução."
@@ -1061,7 +1061,7 @@ nos:
     depende_de: [o_qualidade]
     tempo_min: 10
     objetivo: "Criar as tasks do pipeline: a ingestão, uma task por notebook (três de silver e a gold), a qualidade e um finalizer que roda sempre, até quando algo falha."
-    dica: "Cada task de notebook executa o code bundle PIPELINE_VR apontando para um arquivo (ENTRYPOINT). As três da silver rodam em paralelo depois da ingestão, a gold espera as três. Os notebooks rodam no compute pool CP_LAB. O finalizer (FINALIZE) é o lugar certo para auditoria e notificação."
+    dica: "Cada task de notebook executa o code bundle PIPELINE_VR, criado no passo anterior, apontando para um arquivo (ENTRYPOINT). As três da silver rodam em paralelo depois da ingestão, a gold espera as três. Os notebooks rodam no compute pool CP_LAB. O finalizer (FINALIZE) é o lugar certo para auditoria e notificação."
     vantagem: "Dependências, repetição e histórico de execução sem Airflow e sem código novo: o pipeline só referencia os notebooks."
     sql: |
       -- ## Task raiz: a ingestão. A cada hora carrega os arquivos novos do bucket; o COPY ignora o que já carregou.
@@ -1821,16 +1821,7 @@ desafios:
        GROUP BY mes
        ORDER BY gasto DESC
        LIMIT 3;
-  - notebook: "05_pipeline.ipynb"
-    titulo: "Etapas em paralelo"
-    enunciado: "Em quais ordens do pipeline há mais de uma etapa rodando ao mesmo tempo, e quantas etapas cada uma tem? A tabela de etapas do schema ADMIN responde."
-    resposta: |
-      SELECT ordem, COUNT(*) AS etapas
-        FROM VR_LAB.ADMIN.PIPELINE_ETAPAS
-       GROUP BY ordem
-      HAVING COUNT(*) > 1
-       ORDER BY ordem;
-  - notebook: "06_orquestracao.ipynb"
+  - notebook: "05_orquestracao.ipynb"
     titulo: "Verificações de qualidade"
     enunciado: "Quantas linhas a tabela de qualidade guarda de cada status? Cada execução do grafo grava verificações e o fim da execução."
     resposta: |
@@ -1838,7 +1829,7 @@ desafios:
         FROM VR_LAB.ADMIN.QUALIDADE
        GROUP BY status
        ORDER BY status;
-  - notebook: "07_governanca.ipynb"
+  - notebook: "06_governanca.ipynb"
     titulo: "Empresas por perfil"
     enunciado: "Quantas empresas distintas a gold de gasto mensal mostra para o analista e quantas para o diretor? Troque de role para cada consulta e volte ao ACCOUNTADMIN no fim."
     resposta: |
@@ -1849,7 +1840,7 @@ desafios:
       SELECT 'diretor' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
       USE ROLE ACCOUNTADMIN;
       USE WAREHOUSE WH_LAB;
-  - notebook: "08_time_travel.ipynb"
+  - notebook: "07_time_travel.ipynb"
     titulo: "Clone que não afeta a original"
     enunciado: "Clone a tabela de empresas da silver, mude o porte de uma empresa no clone e prove, com uma consulta, que a original não mudou: quantas linhas têm o porte alterado em cada uma? Apague o clone no fim."
     resposta: |
@@ -1858,7 +1849,7 @@ desafios:
       SELECT (SELECT COUNT(*) FROM VR_LAB.SILVER.EMPRESAS_TESTE WHERE porte = 'Teste') AS no_clone,
              (SELECT COUNT(*) FROM VR_LAB.SILVER.EMPRESAS WHERE porte = 'Teste') AS na_original;
       DROP TABLE VR_LAB.SILVER.EMPRESAS_TESTE;
-  - notebook: "09_relatorios.ipynb"
+  - notebook: "08_relatorios.ipynb"
     titulo: "Quem mais deixou saldo"
     enunciado: "Qual empresa mais deixou saldo sem usar no último mês fechado, e quanto é o saldo total de todas as empresas nesse mês? A Dynamic Table de saldo mensal tem as duas respostas; uma função de janela traz o total junto da linha."
     resposta: |
@@ -1868,7 +1859,7 @@ desafios:
        WHERE mes = DATE_TRUNC('month', DATEADD(month, -1, CURRENT_DATE()))
        ORDER BY saldo_nao_utilizado DESC
        LIMIT 1;
-  - notebook: "10_agente.ipynb"
+  - notebook: "09_agente.ipynb"
     titulo: "Categoria líder pela semantic view"
     enunciado: "Sem escrever joins, descubra pela semantic view qual categoria tem o maior gasto total. Depois faça a mesma pergunta ao agente no Snowflake Intelligence e compare as respostas."
     resposta: |

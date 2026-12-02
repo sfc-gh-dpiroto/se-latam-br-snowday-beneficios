@@ -364,7 +364,7 @@ function show(id){
     ${n.roteiro?`<ol class="roteiro">${n.roteiro.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`:""}
     <p><strong>Por que vale a pena.</strong> ${esc(n.vantagem)}</p>
     <div class="nota"><strong>Dica.</strong> ${esc(n.dica)}</div>
-    ${code("Comando",n.sql)}${n.python?code("Python",n.python):""}${n.consultas?code("Consultas para os blocos do dashboard",n.consultas):""}${code("Como conferir",n.checkpoint)}
+    ${code("Comando",n.sql)}${n.python?code("Python",n.python):""}${n.consultas?code((n.consultas_titulo||"Consultas para os blocos do dashboard").replace(/:$/,""),n.consultas):""}${code("Como conferir",n.checkpoint)}
     <h4>No notebook</h4><p><code>notebooks/${esc(artefato(n).notebook)}</code>, passo ${artefato(n).passo}.</p>
     ${arquivosDe([n]).length?`<h4>Arquivos</h4><ul class="arquivos">${arquivosDe([n]).map(a=>`<li><code>${esc(a)}</code></li>`).join("")}</ul>`:""}
     ${n.docs?`<h4>Para ler depois</h4><ul>${n.docs.map(d=>`<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.titulo)}</a></li>`).join("")}</ul>`:""}
