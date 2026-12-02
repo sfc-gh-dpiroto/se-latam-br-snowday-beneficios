@@ -22,6 +22,8 @@ max_lotes: 0
 # Transações por lote (o seed usa seed_transacoes).
 transacoes_por_lote: 2000
 seed_transacoes: 600000
+# Anos de histórico do seed (transações, eventos, reclamações e recargas mensais).
+anos_historico: 1
 
 # Tabelas gravadas a cada lote. Dimensões e recargas só no seed.
 tabelas_lote: [transacoes, eventos_app, reclamacoes]

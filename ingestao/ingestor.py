@@ -45,8 +45,10 @@ def validar(cfg: dict) -> list[str]:
     if int(cfg.get("frequencia_segundos", 0)) < 10:
         erros.append("frequencia_segundos: mínimo 10")
     for k in ("transacoes_por_lote", "seed_transacoes"):
-        if not 1 <= int(cfg.get(k, 0)) <= 2_000_000:
-            erros.append(f"{k}: entre 1 e 2.000.000")
+        if not 1 <= int(cfg.get(k, 0)) <= 20_000_000:
+            erros.append(f"{k}: entre 1 e 20.000.000")
+    if not 1 <= int(cfg.get("anos_historico", 1)) <= 10:
+        erros.append("anos_historico: entre 1 e 10")
     if int(cfg.get("max_lotes", 0)) < 0:
         erros.append("max_lotes: 0 ou mais")
     for k in ("tabelas_lote", "tabelas_seed"):
@@ -70,8 +72,8 @@ def carregar_config(caminho: Path = CONFIG) -> dict:
 
 
 CAMPOS = ["conexao", "destino", "storage_integration", "bucket", "diretorio_local", "database", "warehouse",
-          "frequencia_segundos", "max_lotes", "transacoes_por_lote", "seed_transacoes", "tabelas_lote", "tabelas_seed"]
-INTEIROS = {"frequencia_segundos", "max_lotes", "transacoes_por_lote", "seed_transacoes"}
+          "frequencia_segundos", "max_lotes", "transacoes_por_lote", "seed_transacoes", "anos_historico", "tabelas_lote", "tabelas_seed"]
+INTEIROS = {"anos_historico", "frequencia_segundos", "max_lotes", "transacoes_por_lote", "seed_transacoes"}
 
 
 def salvar_config(novo: dict, caminho: Path = CONFIG) -> dict:
@@ -80,6 +82,7 @@ def salvar_config(novo: dict, caminho: Path = CONFIG) -> dict:
         cfg = {k: (int(novo[k]) if k in INTEIROS else novo[k]) for k in CAMPOS if k in novo}
         cfg.setdefault("destino", "s3")
         cfg.setdefault("diretorio_local", "")
+        cfg.setdefault("anos_historico", 1)
         cfg = {k: cfg[k] for k in CAMPOS}
     except (KeyError, TypeError, ValueError) as e:
         raise SystemExit(f"config inválido: campo {e}")
@@ -119,6 +122,9 @@ def setup(cfg: dict) -> None:
     # Valores já validados por carregar_config (identificadores e bucket por regex): seguro substituir no template.
     valores = {"database": cfg["database"], "integracao": cfg["storage_integration"], "bucket": cfg["bucket"],
                "schema": f"{cfg['database']}.ADMIN", "stage": f"{cfg['database']}.ADMIN.STG_VR"}
+    anos = int(cfg.get("anos_historico", 1))
+    valores.update({"anos": str(anos), "meses": str(12 * anos), "dias": str(365 * anos + 35),
+                    "dias_ano": str(365 * anos), "segundos": str(31536000 * anos - 1)})
     def render(arquivo, vals):
         sql = (AQUI / "sql" / arquivo).read_text(encoding="utf-8")
         for k, v in vals.items():
@@ -127,7 +133,7 @@ def setup(cfg: dict) -> None:
 
     sql = render("gerador.sql", valores) + render("gerar_lote.sql", valores)
     # Destino local: a mesma procedure, gravando num stage interno de onde o ingestor baixa com GET.
-    local = {"schema": f"{cfg['database']}.LOCAL", "stage": f"{cfg['database']}.LOCAL.STG_LOCAL"}
+    local = {**valores, "schema": f"{cfg['database']}.LOCAL", "stage": f"{cfg['database']}.LOCAL.STG_LOCAL"}
     sql += (f"CREATE SCHEMA IF NOT EXISTS {local['schema']} COMMENT = 'Snowday VR: geração para diretório local';\n"
             f"CREATE STAGE IF NOT EXISTS {local['stage']} ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE') "
             f"COMMENT = 'Snowday VR: lotes a baixar para o diretório local';\n")

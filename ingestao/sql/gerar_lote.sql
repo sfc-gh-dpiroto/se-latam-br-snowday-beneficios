@@ -34,12 +34,19 @@ DECLARE
   prefixo STRING;
   n       NUMBER;
   resumo  STRING DEFAULT '';
+  n_ev    NUMBER DEFAULT 2000;
+  n_rc    NUMBER DEFAULT 20;
 BEGIN
+  -- No seed, eventos e reclamações crescem com as transações (600 mil: 50 mil eventos e 500 reclamações).
+  IF (modo = 'SEED') THEN
+    n_ev := GREATEST(1, FLOOR(qtd / 12));
+    n_rc := GREATEST(1, FLOOR(qtd / 1200));
+  END IF;
   IF (modo NOT IN ('SEED', 'LOTE')) THEN
     RETURN 'ERRO: modo deve ser seed ou lote.';
   END IF;
-  IF (qtd < 1 OR qtd > 2000000) THEN
-    RETURN 'ERRO: quantidade de transações entre 1 e 2.000.000.';
+  IF (qtd < 1 OR qtd > 20000000) THEN
+    RETURN 'ERRO: quantidade de transações entre 1 e 20.000.000.';
   END IF;
   sufixo := TO_VARCHAR(d, 'YYYY-MM-DD') || '/' || TO_VARCHAR(ts, 'HH24-MI-SS') || '/';
   prefixo := IFF(modo = 'SEED', 'S', 'B' || TO_VARCHAR(ts, 'YYYYMMDDHH24MISS'));
@@ -75,13 +82,13 @@ BEGIN
             FROM (SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS i,
                          UNIFORM(1, 3000, RANDOM()) AS b,
                          UNIFORM(1, 400, RANDOM()) AS e,
-                         UNIFORM(1, 400, RANDOM()) AS dd,
+                         UNIFORM(1, {{dias}}, RANDOM()) AS dd,
                          UNIFORM(25200, 79199, RANDOM()) AS segs,
                          UNIFORM(0, 10000, RANDOM()) / 10000 AS r,
                          UNIFORM(1, 1000, RANDOM()) AS sujo
                     FROM TABLE(GENERATOR(ROWCOUNT => :qtd))) g);
     IF (modo = 'SEED') THEN
-      DELETE FROM {{schema}}.TMP_TRX WHERE dt < DATEADD(month, -12, DATE_TRUNC('month', :d)) OR dt > :d;
+      DELETE FROM {{schema}}.TMP_TRX WHERE dt < DATEADD(month, -{{meses}}, DATE_TRUNC('month', :d)) OR dt > :d;
     END IF;
     -- Duplicados de propósito: o mesmo registro reenviado pela origem.
     INSERT INTO {{schema}}.TMP_TRX SELECT * FROM {{schema}}.TMP_TRX WHERE MOD(RIGHT(transacao_id, 8)::NUMBER, 400) = 0;
@@ -100,12 +107,12 @@ BEGIN
                'tipo', ARRAY_CONSTRUCT('login', 'consulta_saldo', 'consulta_saldo', 'extrato', 'pagamento_qr', 'busca_estabelecimento')[UNIFORM(0, 5, RANDOM())]::STRING,
                'beneficiario_id', 'B' || LPAD(UNIFORM(1, 3000, RANDOM())::STRING, 5, '0'),
                'ts', TO_VARCHAR(IFF(:modo = 'SEED',
-                                    DATEADD(second, UNIFORM(0, 31535999, RANDOM()), DATEADD(day, -365, :d)::TIMESTAMP_NTZ),
+                                    DATEADD(second, UNIFORM(0, {{segundos}}, RANDOM()), DATEADD(day, -{{dias_ano}}, :d)::TIMESTAMP_NTZ),
                                     DATEADD(second, -UNIFORM(0, 3599, RANDOM()), :ts)), 'YYYY-MM-DD"T"HH24:MI:SS'),
                'dispositivo', OBJECT_CONSTRUCT('so', IFF(UNIFORM(0, 9, RANDOM()) < 6, 'Android', 'iOS'),
                                                'versao_app', '5.' || UNIFORM(0, 9, RANDOM())::STRING)) AS evento
-        FROM (SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS i FROM TABLE(GENERATOR(ROWCOUNT => 50000)))
-       WHERE i <= IFF(:modo = 'SEED', 50000, 2000);
+        FROM (SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS i FROM TABLE(GENERATOR(ROWCOUNT => :n_ev)))
+       WHERE i <= :n_ev;
     pasta := 'eventos_app/' || sufixo;
     EXECUTE IMMEDIATE 'COPY INTO @{{stage}}/' || pasta || ' FROM {{schema}}.TMP_EV FILE_FORMAT = (TYPE = JSON)';
     n := (SELECT COUNT(*) FROM {{schema}}.TMP_EV);
@@ -133,9 +140,9 @@ BEGIN
                'O saldo do VR Alimentação sumiu depois da atualização do app.',
                'Ótima experiência, a busca de estabelecimentos próximos funciona bem.')[MOD(i * 7 + UNIFORM(0, 11, RANDOM()), 12)]::STRING AS texto,
              ARRAY_CONSTRUCT('app', 'chat', 'telefone')[MOD(i, 3)]::STRING AS canal,
-             IFF(:modo = 'SEED', DATEADD(day, -MOD(i * 11, 365), :d), :d) AS dt
-        FROM (SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS i FROM TABLE(GENERATOR(ROWCOUNT => 500)))
-       WHERE i <= IFF(:modo = 'SEED', 500, 20);
+             IFF(:modo = 'SEED', DATEADD(day, -MOD(i * 11, {{dias_ano}}), :d), :d) AS dt
+        FROM (SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS i FROM TABLE(GENERATOR(ROWCOUNT => :n_rc)))
+       WHERE i <= :n_rc;
     pasta := 'reclamacoes/' || sufixo;
     EXECUTE IMMEDIATE 'COPY INTO @{{stage}}/' || pasta || ' FROM {{schema}}.TMP_RC FILE_FORMAT = (TYPE = PARQUET) HEADER = TRUE';
     n := (SELECT COUNT(*) FROM {{schema}}.TMP_RC);
@@ -230,8 +237,8 @@ BEGIN
   IF (ARRAY_CONTAINS('recargas'::VARIANT, :tabs)) THEN
     CREATE OR REPLACE TEMPORARY TABLE {{schema}}.TMP_REC AS
       WITH meses AS (
-        SELECT DATEADD(month, ROW_NUMBER() OVER (ORDER BY SEQ4()) - 1, DATEADD(month, -12, DATE_TRUNC('month', :d))) AS dt
-          FROM TABLE(GENERATOR(ROWCOUNT => 13))),
+        SELECT DATEADD(month, ROW_NUMBER() OVER (ORDER BY SEQ4()) - 1, DATEADD(month, -{{meses}}, DATE_TRUNC('month', :d))) AS dt
+          FROM TABLE(GENERATOR(ROWCOUNT => {{meses}} + 1))),
       benef AS (SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS b FROM TABLE(GENERATOR(ROWCOUNT => 3000))),
       produtos AS (SELECT column1 AS produto, column2 AS base, column3 AS faixa
                      FROM VALUES ('VR Refeição', 550, 350), ('VR Alimentação', 280, 220))

@@ -177,10 +177,10 @@ export default function Ingestao() {
               <input type="number" min={0} value={cfg.max_lotes} onChange={(e) => setCfg({ ...cfg, max_lotes: Number(e.target.value) })} />
             </label>
             <label>Transações por lote
-              <input type="number" min={1} max={2000000} value={cfg.transacoes_por_lote} onChange={(e) => setCfg({ ...cfg, transacoes_por_lote: Number(e.target.value) })} />
+              <input type="number" min={1} max={20000000} value={cfg.transacoes_por_lote} onChange={(e) => setCfg({ ...cfg, transacoes_por_lote: Number(e.target.value) })} />
             </label>
             <label>Transações no seed
-              <input type="number" min={1} max={2000000} value={cfg.seed_transacoes} onChange={(e) => setCfg({ ...cfg, seed_transacoes: Number(e.target.value) })} />
+              <input type="number" min={1} max={20000000} value={cfg.seed_transacoes} onChange={(e) => setCfg({ ...cfg, seed_transacoes: Number(e.target.value) })} />
             </label>
             {(["tabelas_lote", "tabelas_seed"] as const).map((campo) => (
               <fieldset key={campo}>
