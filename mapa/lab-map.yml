@@ -123,6 +123,12 @@ modulos:
     notebook: "10_agente.ipynb"
     descricao: "Perguntas em português sobre os dados e sobre as regras do PAT, com semantic view, Cortex Search e um agente."
 
+  - id: resultado
+    nome: "99. Resultado"
+    cor: "#3B4A54"
+    notebook: "99_resultado.ipynb"
+    descricao: "O gabarito: a resposta de cada desafio dos notebooks, reunidas para a conferência final. Tente resolver antes de olhar."
+
 nos:
   # ======================= 0. SUA CONTA =======================
   - id: c_trial
@@ -1713,13 +1719,27 @@ nos:
     docs:
       - {titulo: "Cortex Agents", url: "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents"}
 
+  # ======================= 99. RESULTADO =======================
+  - id: x_gabarito
+    modulo: resultado
+    gabarito: true
+    trilha: aluno
+    opcional: true
+    titulo: "Gabarito dos desafios"
+    feature: "Consultas de conferência"
+    depende_de: [a_agent, r_custo]
+    tempo_min: 10
+    objetivo: "Conferir a resposta de cada desafio dos notebooks. O gabarito foi gerado dos próprios desafios, na ordem dos capítulos, e roda sobre o que o seu lab construiu."
+    dica: "Tente resolver cada desafio no seu notebook antes de olhar aqui. As respostas dependem dos dados do bucket e do estado do seu lab, então os números podem variar um pouco se você rodou algum passo mais de uma vez."
+    vantagem: "Você fecha o lab confirmando, com consultas, que cada camada entrega o que prometeu."
+
   - id: a_encerrar
-    modulo: agente
+    modulo: resultado
     trilha: aluno
     opcional: true
     titulo: "Para depois: limpar a conta"
     feature: "DROP DATABASE + objetos de conta"
-    depende_de: [a_agent, r_custo]
+    depende_de: [x_gabarito]
     tempo_min: 3
     objetivo: "Opcional: apagar tudo o que o lab criou, quando você não for mais usar a trial."
     dica: "Remoção irreversível. O DROP DATABASE leva junto as tabelas, o code bundle, as tasks, as políticas e o repositório. As integrações GIT_LAB e VR_EMAIL ficam para um próximo lab."
@@ -1739,3 +1759,117 @@ nos:
       DROP ROLE IF EXISTS LAB_ANALISTA;
       DROP ROLE IF EXISTS LAB_DIRETOR;
     checkpoint: "SHOW DATABASES LIKE 'VR_LAB';"
+
+# Desafios: um por notebook, no fim dele. O enunciado indica a tabela e o caminho, sem entregar a consulta.
+# A resposta vai só para o notebook 99_resultado.ipynb, o gabarito.
+desafios:
+  - notebook: "00_conta.ipynb"
+    titulo: "Schemas do banco"
+    enunciado: "O VR_LAB tem um schema por camada e alguns de apoio. Consulte os schemas do banco, sem os dois que o Snowflake cria sozinho (INFORMATION_SCHEMA e PUBLIC), e diga quantos são e quais são. O catálogo do próprio banco, o INFORMATION_SCHEMA, guarda a lista."
+    resposta: |
+      SELECT COUNT(*) AS schemas, LISTAGG(schema_name, ', ') WITHIN GROUP (ORDER BY schema_name) AS nomes
+        FROM VR_LAB.INFORMATION_SCHEMA.SCHEMATA
+       WHERE schema_name NOT IN ('INFORMATION_SCHEMA', 'PUBLIC');
+  - notebook: "01_ingestao.ipynb"
+    titulo: "Tamanho do bucket de transações"
+    enunciado: "Quantos arquivos Parquet o bucket guarda na pasta de transações e quantos MB eles somam? Os arquivos de outros tipos, como o .DS_Store, não contam. A directory table do stage lista cada arquivo com o seu tamanho."
+    resposta: |
+      SELECT COUNT(*) AS arquivos, ROUND(SUM(size) / 1e6, 1) AS mb
+        FROM DIRECTORY(@VR_LAB.RAW.STG_VR)
+       WHERE relative_path LIKE 'transacoes/%' AND relative_path LIKE '%.parquet';
+  - notebook: "02_bronze.ipynb"
+    titulo: "Transações sem valor"
+    enunciado: "Que percentual das transações da bronze chegou sem valor? Arredonde para duas casas. Pense em como contar só as linhas em que a coluna VALOR é nula e dividir pelo total."
+    resposta: |
+      SELECT ROUND(100 * COUNT_IF(valor IS NULL) / COUNT(*), 2) AS pct_sem_valor
+        FROM VR_LAB.BRONZE.TRANSACOES;
+  - notebook: "03a_silver_snowpark.ipynb"
+    titulo: "Empresas por porte"
+    enunciado: "Conte as empresas da silver de cada porte (Pequeno, Médio e Grande), da maior para a menor quantidade. A soma tem de bater com o total de empresas da bronze."
+    resposta: |
+      SELECT porte, COUNT(*) AS empresas
+        FROM VR_LAB.SILVER.EMPRESAS
+       GROUP BY porte
+       ORDER BY empresas DESC;
+  - notebook: "03b_silver_sql.ipynb"
+    titulo: "Evento mais comum no app"
+    enunciado: "Qual combinação de tipo de evento e sistema operacional aparece mais vezes na silver de eventos do app? Devolva só essa combinação e o número de eventos."
+    resposta: |
+      SELECT tipo, sistema, COUNT(*) AS eventos
+        FROM VR_LAB.SILVER.EVENTOS_APP
+       GROUP BY tipo, sistema
+       ORDER BY eventos DESC
+       LIMIT 1;
+  - notebook: "03c_silver_spark.ipynb"
+    titulo: "Categoria com maior ticket médio"
+    enunciado: "Qual categoria de estabelecimento tem o maior ticket médio, a média do valor por transação, na silver de transações? Mostre a categoria e o ticket com duas casas."
+    resposta: |
+      SELECT categoria, ROUND(AVG(valor), 2) AS ticket_medio
+        FROM VR_LAB.SILVER.TRANSACOES
+       GROUP BY categoria
+       ORDER BY ticket_medio DESC
+       LIMIT 1;
+  - notebook: "04_gold.ipynb"
+    titulo: "Os três meses de maior gasto"
+    enunciado: "Quais são os três meses de maior gasto somando todas as empresas? Use só a Dynamic Table de gasto mensal da gold, sem voltar à silver."
+    resposta: |
+      SELECT mes, SUM(gasto) AS gasto
+        FROM VR_LAB.GOLD.GASTO_MENSAL
+       GROUP BY mes
+       ORDER BY gasto DESC
+       LIMIT 3;
+  - notebook: "05_pipeline.ipynb"
+    titulo: "Etapas em paralelo"
+    enunciado: "Em quais ordens do pipeline há mais de uma etapa rodando ao mesmo tempo, e quantas etapas cada uma tem? A tabela de etapas do schema ADMIN responde."
+    resposta: |
+      SELECT ordem, COUNT(*) AS etapas
+        FROM VR_LAB.ADMIN.PIPELINE_ETAPAS
+       GROUP BY ordem
+      HAVING COUNT(*) > 1
+       ORDER BY ordem;
+  - notebook: "06_orquestracao.ipynb"
+    titulo: "Verificações de qualidade"
+    enunciado: "Quantas linhas a tabela de qualidade guarda de cada status? Cada execução do grafo grava verificações e o fim da execução."
+    resposta: |
+      SELECT status, COUNT(*) AS linhas
+        FROM VR_LAB.ADMIN.QUALIDADE
+       GROUP BY status
+       ORDER BY status;
+  - notebook: "07_governanca.ipynb"
+    titulo: "Empresas por perfil"
+    enunciado: "Quantas empresas distintas a gold de gasto mensal mostra para o analista e quantas para o diretor? Troque de role para cada consulta e volte ao ACCOUNTADMIN no fim."
+    resposta: |
+      USE ROLE LAB_ANALISTA;
+      USE WAREHOUSE COMPUTE_WH;
+      SELECT 'analista' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      USE ROLE LAB_DIRETOR;
+      SELECT 'diretor' AS perfil, COUNT(DISTINCT empresa_id) AS empresas FROM VR_LAB.GOLD.GASTO_MENSAL;
+      USE ROLE ACCOUNTADMIN;
+      USE WAREHOUSE WH_LAB;
+  - notebook: "08_time_travel.ipynb"
+    titulo: "Clone que não afeta a original"
+    enunciado: "Clone a tabela de empresas da silver, mude o porte de uma empresa no clone e prove, com uma consulta, que a original não mudou: quantas linhas têm o porte alterado em cada uma? Apague o clone no fim."
+    resposta: |
+      CREATE OR REPLACE TABLE VR_LAB.SILVER.EMPRESAS_TESTE CLONE VR_LAB.SILVER.EMPRESAS;
+      UPDATE VR_LAB.SILVER.EMPRESAS_TESTE SET porte = 'Teste' WHERE empresa_id = 'E001';
+      SELECT (SELECT COUNT(*) FROM VR_LAB.SILVER.EMPRESAS_TESTE WHERE porte = 'Teste') AS no_clone,
+             (SELECT COUNT(*) FROM VR_LAB.SILVER.EMPRESAS WHERE porte = 'Teste') AS na_original;
+      DROP TABLE VR_LAB.SILVER.EMPRESAS_TESTE;
+  - notebook: "09_relatorios.ipynb"
+    titulo: "Quem mais deixou saldo"
+    enunciado: "Qual empresa mais deixou saldo sem usar no último mês fechado, e quanto é o saldo total de todas as empresas nesse mês? A Dynamic Table de saldo mensal tem as duas respostas; uma função de janela traz o total junto da linha."
+    resposta: |
+      SELECT empresa_id, saldo_nao_utilizado,
+             SUM(saldo_nao_utilizado) OVER () AS saldo_total
+        FROM VR_LAB.GOLD.SALDO_MENSAL
+       WHERE mes = DATE_TRUNC('month', DATEADD(month, -1, CURRENT_DATE()))
+       ORDER BY saldo_nao_utilizado DESC
+       LIMIT 1;
+  - notebook: "10_agente.ipynb"
+    titulo: "Categoria líder pela semantic view"
+    enunciado: "Sem escrever joins, descubra pela semantic view qual categoria tem o maior gasto total. Depois faça a mesma pergunta ao agente no Snowflake Intelligence e compare as respostas."
+    resposta: |
+      SELECT * FROM SEMANTIC_VIEW(VR_LAB.GOLD.SV_BENEFICIOS
+        DIMENSIONS gasto.categoria METRICS gasto.gasto_total)
+       ORDER BY gasto_total DESC
+       LIMIT 1;

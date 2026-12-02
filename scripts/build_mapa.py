@@ -35,6 +35,13 @@ def validar(d, check_links):
         for c in ("id", "nome", "cor", "notebook", "descricao"):
             if not m.get(c):
                 erros.append(f"bloco {m.get('id')}: campo '{c}' ausente")
+    arquivos = {x["arquivo"] for m in d["modulos"] for x in m.get("notebooks", [])} | {m["notebook"] for m in d["modulos"]}
+    for x in d.get("desafios", []):
+        for c in ("notebook", "titulo", "enunciado", "resposta"):
+            if not x.get(c):
+                erros.append(f"desafio {x.get('notebook')}: campo '{c}' ausente")
+        if x.get("notebook") not in arquivos:
+            erros.append(f"desafio: notebook '{x.get('notebook')}' não existe no mapa")
     for n in d["nos"]:
         for c in REQ:
             if not n.get(c):
@@ -46,7 +53,7 @@ def validar(d, check_links):
         for dep in n.get("depende_de", []):
             if dep not in idset:
                 erros.append(f"{n['id']}: depende de '{dep}', que não existe")
-        if n.get("trilha") == "aluno" and not (n.get("sql") or n.get("python") or n.get("consultas") or n.get("roteiro")):
+        if n.get("trilha") == "aluno" and not n.get("gabarito") and not (n.get("sql") or n.get("python") or n.get("consultas") or n.get("roteiro")):
             avisos.append(f"{n['id']}: passo do aluno sem código (fica só como leitura no notebook)")
         for a in n.get("arquivos", []):
             if a.startswith("/") or ".." in a:
@@ -308,7 +315,7 @@ def notebooks_do_bloco(m, passos):
             for nb in m["notebooks"]]
 
 
-def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None, sem_role=False):
+def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None, sem_role=False, desafio=None):
     nid = chave
     if imagem["png"]:
         anexos = {"diagrama.png": {"image/png": imagem["png"]}}
@@ -370,6 +377,12 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None, s
                              + p["consultas"].strip() + "\n```\n"))
         if p.get("checkpoint"):
             cells.append(_sql(_cid(nid, p["id"], "chk"), f"{p['id']}_conferir", "-- Confira o resultado deste passo.\n" + p["checkpoint"]))
+    if desafio:
+        cells.append(_md(_cid(nid, "desafio-md"),
+                         f"## Desafio: {desafio['titulo']}\n\n{desafio['enunciado']}\n\n"
+                         "Escreva a sua consulta na célula abaixo. A resposta está no notebook `99_resultado.ipynb`.\n"))
+        cells.append(_sql(_cid(nid, "desafio-sql"), f"desafio_{nid}",
+                          "-- Escreva aqui a sua consulta e rode a célula.\nSELECT 'escreva a sua consulta aqui' AS resposta;"))
     fim = f"## Fim do bloco\n\nVolte ao mapa e marque os passos como concluídos." + (f" Próximo notebook: `{proximo}`." if proximo else "")
     cells.append(_md(_cid(nid, "fim"), fim + "\n"))
     return {"nbformat": 4, "nbformat_minor": 5, "cells": cells,
@@ -483,6 +496,10 @@ def main():
         for e in erros:
             print("ERRO:", e)
         sys.exit(1)
+    # O gabarito é gerado dos desafios, na ordem dos capítulos: um bloco de resposta por desafio.
+    for n in d["nos"]:
+        if n.get("gabarito"):
+            n["sql"] = "\n".join(f"-- ## {x['titulo']}: {x['enunciado']}\n{x['resposta'].rstrip()}" for x in d.get("desafios", []))
     nodes_by_id.update({n["id"]: n for n in d["nos"]})
     cores = {m["id"]: m["cor"] for m in d["modulos"]}
     DIAGRAMAS.mkdir(parents=True, exist_ok=True)
@@ -506,7 +523,8 @@ def main():
             k = ordem.index(arq)
             prox = ordem[k + 1] if k + 1 < len(ordem) else None
             chave = m["id"] if arq == m["notebook"] else re.sub(r"^\d+[a-z]?_", "", Path(arq).stem)  # nome de célula não começa com dígito
-            nb = notebook(chave, tit, desc, sub, img, cores, d, prox, sem_role=arq in sem_role)
+            desafio = next((x for x in d.get("desafios", []) if x["notebook"] == arq), None)
+            nb = notebook(chave, tit, desc, sub, img, cores, d, prox, sem_role=arq in sem_role, desafio=desafio)
             (NOTEBOOKS / arq).write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
             gerados.append(arq)
     for velho in NOTEBOOKS.glob("*.ipynb"):  # notebook que o mapa não gera mais

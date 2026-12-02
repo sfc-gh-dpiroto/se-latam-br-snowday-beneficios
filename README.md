@@ -63,6 +63,7 @@ Não edite os arquivos gerados à mão (`notebooks/`, `mapa/index.html`): altere
 | 8. Time Travel e Clone | `notebooks/08_time_travel.ipynb` | — |
 | 9. Relatórios | `notebooks/09_relatorios.ipynb` | — |
 | 10. Agente | `notebooks/10_agente.ipynb` | — |
+| 99. Resultado | `notebooks/99_resultado.ipynb` | — |
 <!-- blocos:fim -->
 
 ## Estrutura
