@@ -1016,17 +1016,20 @@ nos:
     feature: "Notebook Schedule + Code Bundle"
     depende_de: [p_arquivos]
     tempo_min: 10
-    objetivo: "Empacotar a pasta notebooks num code bundle, só com cliques: o botão Schedule do Snowsight cria o objeto que a task do próximo capítulo vai executar, um arquivo por vez."
+    objetivo: "Empacotar a pasta notebooks num code bundle com o botão Schedule do Snowsight. O formulário cria o code bundle e uma task que executa o notebook aberto; o code bundle é o que as tasks do próximo capítulo vão executar, um arquivo por vez."
     roteiro:
-      - "Abra o notebook 05_pipeline.ipynb no Workspace."
-      - "Na barra do notebook, clique em Schedule (agendar)."
-      - "Owner: ACCOUNTADMIN. Location: VR_LAB.ADMIN. Nome do code bundle: PIPELINE_VR."
-      - "Pasta de origem: notebooks, a pasta do repositório com todos os notebooks do lab. Entrypoint: 05_pipeline.ipynb."
-      - "Compute pool: CP_LAB. Query warehouse: WH_LAB."
-      - "Recorrência: deixe sem agenda. As tasks do próximo capítulo escolhem qual notebook executar a cada vez."
-      - "Salve. O Snowsight cria o code bundle PIPELINE_VR no schema ADMIN com todos os notebooks da pasta."
-    dica: "Um code bundle é o objeto que o Snowflake usa para rodar notebooks e scripts sem interface. Uma task só executa um notebook do Workspace por meio dele (EXECUTE CODE BUNDLE ... ENTRYPOINT), por isso este passo vem antes da orquestração."
+      - "Abra o notebook 05_pipeline.ipynb no Workspace. O arquivo executado pela task é o notebook aberto, por isso o formulário não tem campo de entrypoint."
+      - "Na barra do notebook, clique em Schedule. Task name: pode manter o nome sugerido (05_pipeline_task_...). Owner role: ACCOUNTADMIN. Execute as user: desligado."
+      - "Location: VR_LAB e ADMIN."
+      - "Frequency: a frequência é obrigatória. Escolha Custom e o cron 0 0 1 1 * (uma vez por ano), com o fuso de São Paulo. Quem dispara o pipeline neste lab é o grafo do próximo capítulo; esta task só existe como efeito colateral do formulário."
+      - "Em Advanced settings: Code bundle name PIPELINE_VR e Source folder notebooks, a pasta do repositório com todos os notebooks do lab."
+      - "Arguments: deixe vazio. Runtime variant: CPU e o runtime sugerido. Se o formulário pedir compute pool e warehouse, use CP_LAB e WH_LAB."
+      - "Clique em Create. Depois, rode a primeira célula abaixo para ver o nome exato da task criada e suspenda-a com ALTER TASK VR_LAB.ADMIN.\"<nome da task>\" SUSPEND, para ela não rodar sozinha."
+    dica: "Um code bundle é o objeto que o Snowflake usa para rodar notebooks e scripts sem interface. Uma task só executa um notebook do Workspace por meio dele (EXECUTE CODE BUNDLE ... ENTRYPOINT), por isso este passo vem antes da orquestração. O Schedule sempre cria uma task, e o code bundle PIPELINE_VR contém todos os notebooks da pasta, não só o 05."
     vantagem: "De notebooks interativos a trabalhos agendáveis sem escrever YAML, sem DCM e sem sair do Snowsight."
+    sql: |
+      -- ## A task criada pelo Schedule: o nome gerado e o estado dela. Suspenda-a, pois o pipeline roda pelo grafo do próximo capítulo.
+      SHOW TASKS LIKE '05_pipeline_task%' IN SCHEMA VR_LAB.ADMIN;
     checkpoint: "SHOW CODE BUNDLES IN SCHEMA VR_LAB.ADMIN;"
     docs:
       - {titulo: "Agendar um notebook do Workspace", url: "https://docs.snowflake.com/en/user-guide/ui-snowsight/notebooks-in-workspaces/notebooks-in-workspaces-schedule"}
