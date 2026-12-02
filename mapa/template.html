@@ -117,6 +117,13 @@ body.aprendendo .ferramentas,body.aprendendo .trilha{display:none}
 .caminhos p{margin:0 0 10px;max-width:46ch}
 .caminhos .sugestao{color:var(--tinta2);font-size:14px}
 .caminhos a{display:block;color:var(--tinta);font-weight:600;text-underline-offset:4px;text-decoration-color:var(--c);text-decoration-thickness:2px;margin-top:6px}
+.proximos li{padding-right:22px}.proximos li::after{display:none}
+.proximos h3{margin-bottom:8px}.proximos p{font-size:14.5px;color:var(--tinta2)}
+.links{list-style:none;padding:0;margin:8px 0 0}.links li{padding:0;margin:0 0 5px;font-size:14px}
+.links li::before,.links li::after{display:none}.links .tipo{display:inline-block;min-width:92px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--c)}
+.links a{display:inline;margin:0;font-weight:500}
+.artefatos .nbs{margin:6px 0 0;padding-left:18px}
+.roteiro{margin:8px 0 12px;padding-left:20px}.roteiro li{margin:0 0 4px}
 .artefatos{display:grid;grid-template-columns:200px 1fr;gap:12px 24px;margin:14px 0 0;max-width:820px}
 .artefatos dt{font-weight:600}.artefatos dd{margin:0;color:var(--tinta2)}
 .artefatos a{color:#2B6A55;text-underline-offset:3px}
@@ -172,10 +179,15 @@ body.js-ok #estatico{display:none}
 <section id="vista-aprender" hidden>
   <div class="aprender">
     <h2>O lab termina aqui, o aprendizado não</h2>
-    <p class="intro">Três caminhos para seguir depois do Snowday, do mais prático ao mais formal. Todos são gratuitos para começar.</p>
+    <p class="intro">O que você montou tem nome e documentação: cada cartão abaixo aponta o próximo passo de um capítulo, com a referência oficial e vídeos do canal Snowflake Developers. Depois deles, os caminhos de estudo.</p>
 
-    <ol class="caminhos">
-      <li style="--c:#3F7A8C">
+    <h2 class="menor" style="margin-top:6px">Próximos passos</h2>
+    <ol class="caminhos proximos">
+__PROXIMOS__
+    </ol>
+
+    <h2 class="menor">Caminhos de estudo</h2>
+    <ol class="caminhos">      <li style="--c:#3F7A8C">
         <h3>Quickstarts</h3>
         <p>Guias passo a passo, com código pronto, para repetir em uma conta trial. É o jeito mais rápido de testar um recurso novo numa tarde.</p>
         <p class="sugestao">Comece por: Snowpark Connect, Cortex Agents, Dynamic Tables e Streamlit in Snowflake, os mesmos recursos deste lab.</p>
@@ -198,8 +210,8 @@ body.js-ok #estatico{display:none}
 
     <h2 class="menor">Material deste lab</h2>
     <dl class="artefatos">
-      <dt>Notebooks</dt><dd>Um notebook por bloco, em <code>notebooks/</code>: preparação, ingestão, processamento, orquestração, governança e consumo. Cada um abre com o mesmo diagrama do mapa e traz, passo a passo, o comando comentado e a consulta para conferir.</dd>
-      <dt>Repositório do Snowday</dt><dd>Projetos DCM, notebooks e o app Streamlit usados hoje. O mesmo repositório fica conectado à sua conta na preparação.</dd>
+      __MATERIAL__
+      <dt>Repositório do Snowday</dt><dd>Notebooks, scripts do gerador de dados e o app Streamlit do dashboard. O mesmo repositório fica conectado à sua conta no capítulo 0.</dd>
       <dt>Dados sintéticos</dt><dd>Transações, beneficiários e estabelecimentos gerados para o lab. Não há nenhum dado real de cliente.</dd>
       <dt>Seu progresso</dt><dd>Fica salvo neste navegador. Use “Salvar progresso” na aba do mapa para guardar um arquivo e continuar em outro computador.</dd>
       <dt>Documentação</dt><dd><a href="https://docs.snowflake.com/" target="_blank" rel="noopener">docs.snowflake.com</a>, a referência de cada comando usado no lab.</dd>
@@ -219,7 +231,7 @@ __ESTATICO__
 <script>/*__VENDOR__*/</script>
 <script>
 const DATA = /*__DATA__*/null;
-const KEY = "snowday-vr-progress";
+const KEY = "snowday-vr-progress-v2";
 // O preview de HTML do Workspace (e os artefatos publicados) roda num sandbox sem origem própria:
 // localStorage, clipboard, confirm/alert e history podem lançar erro. Tudo passa por estes guardas.
 const memoria = {};
@@ -348,6 +360,8 @@ function show(id){
     <p class="feature">Recurso: <b>${esc(n.feature)}</b></p>
     ${n.requer_ia?`<div class="nota"><strong>Requer IA liberada na conta.</strong> Em trial self-service sem cartão cadastrado, as funções de IA, Cortex Search e Agents falham com "not available for trial accounts".</div>`:""}
     <p>${esc(n.objetivo)}</p>
+    ${n.roteiro?`<ol class="roteiro">${n.roteiro.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`:""}
+    ${n.inclui?`<p class="feature">Reúne as células de: ${n.inclui.map(i=>esc(nodes[i].titulo)).join(", ")}.</p>`:""}
     <p><strong>Por que vale a pena.</strong> ${esc(n.vantagem)}</p>
     <div class="nota"><strong>Dica.</strong> ${esc(n.dica)}</div>
     ${code("Comando",n.sql)}${n.python?code("Python",n.python):""}${n.consultas?code("Consultas para os blocos do dashboard",n.consultas):""}${code("Como conferir",n.checkpoint)}

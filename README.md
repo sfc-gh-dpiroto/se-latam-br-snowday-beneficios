@@ -1,14 +1,14 @@
 # Snowday VR Benefícios: lab de dados na Snowflake
 
-Lab prático para uma pessoa, na própria conta trial. O participante monta no banco `VR_LAB` um pipeline Bronze, Silver e Gold sobre transações de vale-refeição. O pipeline é orquestrado pelo Pipeline Builder, governado por políticas de acesso e consumido por dashboard, IA e agente.
+Lab prático para uma pessoa, na própria conta trial. O participante monta no banco `VR_LAB` um pipeline Bronze, Silver e Gold sobre transações de vale-refeição. A silver é PySpark, a gold são Dynamic Tables, o pipeline vira um notebook agendado e orquestrado por tasks, e tudo é governado por políticas de acesso e consumido por dashboard, IA e agente.
 
-Os dados sintéticos chegam a um bucket S3, gravados periodicamente pelo gerador do instrutor (`ingestao/`), em `<tabela>/<AAAA-MM-DD>/<HH-MI-SS>/`.
+Os dados sintéticos ficam num bucket S3 público, uma pasta por tabela, gravados pelo gerador do instrutor (`ingestao/`).
 
 ## Para o participante: nada para instalar
 
 1. Abra `mapa/index.html` no navegador. É um arquivo só, que funciona offline. O progresso fica salvo no próprio navegador, e **Salvar progresso** leva o progresso para outra máquina.
-2. No Snowsight, em **Workspaces**, crie um workspace a partir do repositório do lab e abra os notebooks `notebooks/00_conta.ipynb` a `06_consumo.ipynb`, na ordem.
-3. O bloco 0 prepara a trial:
+2. No Snowsight, em **Workspaces**, crie um workspace a partir do repositório do lab e abra os notebooks `notebooks/00_conta.ipynb` a `10_agente.ipynb`, na ordem. A história: preparar a conta, ingerir, processar bronze, silver e gold, montar e agendar o pipeline, orquestrar com tasks, governar, voltar no tempo, entregar relatórios e um agente.
+3. O capítulo 0 prepara a trial:
    - as roles de negócio `LAB_ANALISTA` e `LAB_DIRETOR` (o resto do lab roda como ACCOUNTADMIN);
    - o banco `VR_LAB`;
    - o Git repository do lab;
@@ -35,7 +35,7 @@ As trials leem o bucket sem integração: ele precisa liberar `s3:ListBucket` e 
 
 ## Build
 
-Tudo nasce de um arquivo: **`mapa/lab-map.yml`**. O build gera o mapa interativo, os notebooks e os arquivos de cada camada do code bundle.
+Tudo nasce de um arquivo: **`mapa/lab-map.yml`**. O build gera o mapa interativo, os diagramas e os notebooks.
 
 ```bash
 .venv/bin/pip install pyyaml
@@ -43,7 +43,7 @@ Tudo nasce de um arquivo: **`mapa/lab-map.yml`**. O build gera o mapa interativo
 .venv/bin/python scripts/build_mapa.py --check-links
 ```
 
-Não edite os arquivos gerados à mão (`notebooks/`, `dcm/lab/code_bundles/transformacoes/`, `mapa/index.html`): altere o mapa e rode o build. O build falha se algum caminho citado no mapa não existir.
+Não edite os arquivos gerados à mão (`notebooks/`, `mapa/index.html`): altere o mapa e rode o build. O build falha se algum caminho citado no mapa não existir.
 
 ## Blocos, notebooks e arquivos
 
@@ -51,12 +51,16 @@ Não edite os arquivos gerados à mão (`notebooks/`, `dcm/lab/code_bundles/tran
 | Bloco | Notebook | Arquivos |
 |---|---|---|
 | 0. Sua conta | `notebooks/00_conta.ipynb` | — |
-| 1. Preparação | `notebooks/01_preparacao.ipynb` | `dcm/lab/manifest.yml`<br>`dcm/lab/sources/definitions/warehouse.sql`<br>`dcm/lab/sources/definitions/schemas.sql`<br>`dcm/lab/sources/definitions/bronze.sql`<br>`dcm/lab/sources/definitions/silver.sql`<br>`dcm/lab/sources/definitions/gold.sql`<br>`dcm/lab/sources/definitions/governanca.sql`<br>`dcm/lab/sources/definitions/acessos.sql`<br>`dcm/lab/sources/definitions/pipeline.yml` |
-| 2. Ingestão | `notebooks/02_ingestao.ipynb` | `dcm/lab/sources/definitions/bronze.sql` |
-| 3. Processamento | `notebooks/03_processamento.ipynb` | `dcm/lab/code_bundles/transformacoes/bronze.sql`<br>`dcm/lab/code_bundles/transformacoes/silver.py`<br>`dcm/lab/sources/definitions/silver.sql`<br>`dcm/lab/code_bundles/transformacoes/gold_spark.ipynb`<br>`dcm/lab/sources/definitions/gold.sql`<br>`dcm/lab/code_bundles/transformacoes/gold_dt.sql` |
-| 4. Orquestração | `notebooks/04_orquestracao.ipynb` | `dcm/lab/code_bundles/transformacoes/`<br>`dcm/lab/sources/definitions/pipeline.yml` |
-| 5. Governança | `notebooks/05_governanca.ipynb` | `dcm/lab/sources/definitions/governanca.sql` |
-| 6. Consumo de dados | `notebooks/06_consumo.ipynb` | `streamlit/dashboard_gold/` |
+| 1. Ingestão | `notebooks/01_ingestao.ipynb` | — |
+| 2. Bronze | `notebooks/02_bronze.ipynb` | — |
+| 3. Silver com PySpark | `notebooks/03_silver.ipynb` | — |
+| 4. Gold com Dynamic Tables | `notebooks/04_gold.ipynb` | — |
+| 5. Pipeline | `notebooks/05_pipeline.ipynb` | — |
+| 6. Orquestração | `notebooks/06_orquestracao.ipynb` | — |
+| 7. Governança | `notebooks/07_governanca.ipynb` | — |
+| 8. Time Travel e Clone | `notebooks/08_time_travel.ipynb` | — |
+| 9. Relatórios | `notebooks/09_relatorios.ipynb` | — |
+| 10. Agente | `notebooks/10_agente.ipynb` | — |
 <!-- blocos:fim -->
 
 ## Estrutura
@@ -64,8 +68,7 @@ Não edite os arquivos gerados à mão (`notebooks/`, `dcm/lab/code_bundles/tran
 | Pasta | Conteúdo |
 |---|---|
 | `mapa/` | Fonte (`lab-map.yml`), template e o mapa gerado (`index.html`, autocontido) |
-| `notebooks/` | Os notebooks 00 a 06 (Workspace notebooks), um por bloco |
-| `dcm/lab/` | Projeto DCM do banco `VR_LAB`: warehouse, schemas, tabelas, acessos e pipeline |
+| `notebooks/` | Os notebooks 00 a 10 (Workspace notebooks), um por capítulo |
 | `ingestao/` | Gerador de dados: `config.yml`, `ingestor.py` e os templates SQL (`sql/`) |
 | `portal/instrutor/` | Portal do professor (Next.js, local, com senha): configura e controla o gerador |
 | `streamlit/dashboard_gold/` | Dashboard da camada Gold, respeitando a governança |
@@ -79,7 +82,7 @@ cd streamlit/dashboard_gold && pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Conecta com o seu usuário da trial e permite trocar entre as roles `ACCOUNTADMIN`, `LAB_ANALISTA` e `LAB_DIRETOR`. As máscaras e a row access policy do bloco 5 mudam o que cada uma enxerga. O mesmo painel existe como dashboard nativo do Workspace, no bloco 6.
+Conecta com o seu usuário da trial e permite trocar entre as roles `ACCOUNTADMIN`, `LAB_ANALISTA` e `LAB_DIRETOR`. As máscaras e a row access policy do capítulo 7 mudam o que cada uma enxerga. O mesmo painel existe como dashboard nativo do Workspace, no capítulo 9.
 
 ## Segredos
 

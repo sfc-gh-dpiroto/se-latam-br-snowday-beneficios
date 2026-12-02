@@ -17,9 +17,9 @@ class ConexaoFalsa:
         if self.erro:
             raise Exception(self.erro)
         meses = [dt.date(2026, 10, 1), dt.date(2026, 11, 1)]
-        if "DT_TENDENCIA" in sql:
+        if "SUM(transacoes)" in sql:
             return pd.DataFrame({"MES": meses, "EMPRESA_ID": ["E001", "E001"], "GASTO": [Decimal("100.00"), Decimal("110.00")], "TRANSACOES": [5, 6]})
-        if "DT_GASTO_CATEGORIA" in sql:
+        if "categoria" in sql:
             return pd.DataFrame({"MES": meses, "EMPRESA_ID": ["E001", "E001"], "CATEGORIA": ["Padaria", "Padaria"], "GASTO": [Decimal("100.00"), Decimal("110.00")]})
         return pd.DataFrame({"MES": meses, "EMPRESA_ID": ["E001", "E001"], "CREDITO": [Decimal("200.00")] * 2,
                              "GASTO": [Decimal("100.00"), Decimal("110.00")], "SALDO_NAO_UTILIZADO": [Decimal("100.00"), Decimal("90.00")]})
@@ -34,9 +34,9 @@ def rodar(conexao):
 
 
 def test_sem_permissao_mostra_o_passo_do_lab():
-    at = rodar(ConexaoFalsa("Object 'VR_LAB.GOLD.DT_TENDENCIA_MENSAL' does not exist or not authorized."))
+    at = rodar(ConexaoFalsa("Object 'VR_LAB.GOLD.GASTO_MENSAL' does not exist or not authorized."))
     assert not at.exception
-    assert at.warning and "Publicar para o diretor" in at.warning[0].value
+    assert at.warning and "Dar acesso às roles de negócio" in at.warning[0].value
 
 
 def test_kpis_com_dados():

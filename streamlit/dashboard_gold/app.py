@@ -40,7 +40,7 @@ st.title("Gasto, categorias e saldo dos benefícios")
 with st.container(horizontal=True, vertical_alignment="bottom"):
     perfil = st.segmented_control(
         "Ver como", list(gold.PERFIS), default="ACCOUNTADMIN", key="perfil", required=True,
-        help="Cada perfil conecta com uma role diferente. A row access policy do bloco 5 decide quais empresas aparecem.",
+        help="Cada perfil conecta com uma role diferente. A row access policy do capítulo 7 decide quais empresas aparecem.",
     )
     if st.button("Atualizar", icon=":material/refresh:", key="atualizar"):
         carregar.clear()
@@ -53,8 +53,8 @@ except Exception as e:  # noqa: BLE001 - o detalhe vai para o terminal, a tela e
     print("[dashboard]", perfil, e)
     if "does not exist or not authorized" in msg:
         st.warning(
-            "Esta role ainda não lê as Dynamic Tables da Gold. Crie as tabelas no passo **Gold com Dynamic Tables** "
-            "(notebook 03) e conceda o acesso no passo **Publicar para o diretor** (notebook 06).",
+            "Esta role ainda não lê as Dynamic Tables da Gold. Crie as tabelas no passo **As visões da gold** "
+            "(notebook 04) e conceda o acesso no passo **Dar acesso às roles de negócio** (notebook 07).",
             title=f"Gold indisponível para o perfil {perfil.lower()}",
         )
     elif "password" in msg or "authentication" in msg or "jwt" in msg:
@@ -67,7 +67,7 @@ tendencia, categoria, saldo = dados["tendencia"], dados["categoria"], dados["sal
 hoje = dt.date.today()
 k = gold.kpis(tendencia, saldo, hoje)
 if k is None:
-    st.info("A Gold ainda não tem um mês fechado. Rode o pipeline do bloco 4 e volte aqui.", title="Sem dados")
+    st.info("A Gold ainda não tem um mês fechado. Rode o pipeline do capítulo 5 e volte aqui.", title="Sem dados")
     st.stop()
 
 role = gold.PERFIS[perfil][0]

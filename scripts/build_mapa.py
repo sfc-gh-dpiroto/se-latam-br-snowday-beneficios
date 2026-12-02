@@ -2,7 +2,6 @@
 """Gera, a partir de mapa/lab-map.yml:
   - mapa/diagramas/<bloco>.svg   (e .png, quando há Chrome disponível)
   - notebooks/<NN>_<bloco>.ipynb  um notebook por bloco, com o diagrama na primeira célula
-  - dcm/lab/code_bundles/transformacoes/  os arquivos do code bundle (campo arquivo dos passos)
   - mapa/index.html               o mapa interativo, autocontido (progresso salvo no navegador)
 
 Uso:
@@ -47,12 +46,15 @@ def validar(d, check_links):
         for dep in n.get("depende_de", []):
             if dep not in idset:
                 erros.append(f"{n['id']}: depende de '{dep}', que não existe")
-        if n.get("trilha") == "aluno" and not (n.get("sql") or n.get("python") or n.get("consultas")):
+        if n.get("trilha") == "aluno" and not (n.get("sql") or n.get("python") or n.get("consultas") or n.get("inclui") or n.get("roteiro")):
             avisos.append(f"{n['id']}: passo do aluno sem código (fica só como leitura no notebook)")
         for a in n.get("arquivos", []):
             if a.startswith("/") or ".." in a:
                 erros.append(f"{n['id']}: caminho '{a}' deve ser relativo à raiz do repositório")
-        for c in ("verifica", "script"):
+        for dep in n.get("inclui", []):
+            if dep not in idset:
+                erros.append(f"{n['id']}: inclui '{dep}', que não existe")
+        for c in ("verifica", "script", "arquivo"):
             if n.get(c):
                 erros.append(f"{n['id']}: campo '{c}' não existe mais (lab de usuário único)")
         if check_links:
@@ -309,35 +311,49 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None):
     cells = [_md(_cid(nid, "capa"),
                  f"# {titulo}\n\n![Diagrama do bloco](attachment:{nome_img})\n\n{descricao}\n\n{tabela}\n\n"
                  f"O mesmo diagrama aparece no mapa do lab. Marque cada passo como concluído por lá.\n", anexos)]
-    # O bloco 0 começa como ACCOUNTADMIN e cria as roles de negócio; os demais abrem com o contexto do lab.
-    # No bloco 1 o WH_LAB ainda não existe: ele nasce no DEPLOY do DCM.
+    # O bloco 0 cria o WH_LAB e as roles; os demais abrem com o contexto do lab.
+    # O notebook do pipeline roda também como code bundle, que não troca de role: sem USE ROLE.
     if nid != "conta":
-        wh = "COMPUTE_WH" if nid == "preparacao" else "WH_LAB"
-        cells.append(_md(_cid(nid, "ctx-md"), "### Contexto de trabalho\n\nA role, o warehouse e o banco do lab, numa célula só. "
-                         "Rode antes dos passos deste notebook.\n"))
+        papel = "" if nid == "pipeline" else "USE ROLE ACCOUNTADMIN;\nUSE SECONDARY ROLES NONE;\n"
+        cells.append(_md(_cid(nid, "ctx-md"), "### Contexto de trabalho\n\nO warehouse e o banco do lab"
+                         + ("" if nid == "pipeline" else ", com o ACCOUNTADMIN como única role ativa")
+                         + ", numa célula só. Rode antes dos passos deste notebook.\n"))
         cells.append(_sql(_cid(nid, "ctx-sql"), f"{nid}_contexto",
-                          "-- Contexto de trabalho: o ACCOUNTADMIN, só ele ativo na sessão, o warehouse e o banco.\n"
-                          f"USE ROLE ACCOUNTADMIN;\nUSE SECONDARY ROLES NONE;\nUSE WAREHOUSE {wh};\nUSE DATABASE VR_LAB;"))
+                          "-- Contexto de trabalho do lab.\n" + papel + "USE WAREHOUSE WH_LAB;\nUSE DATABASE VR_LAB;"))
+    nomes = {x["id"]: x["titulo"] for x in d["nos"]}
+
+    def codigo(dono, fonte, com_titulo):
+        """Células de SQL e Python de um passo. `dono` isola ids e nomes quando o passo é reaproveitado."""
+        out = []
+        if com_titulo:
+            out.append(_md(_cid(nid, dono, fonte["id"], "inc"), f"### {fonte['titulo']}\n\n{fonte['objetivo']}\n"))
+        pre = fonte["id"] if dono == fonte["id"] else f"{dono}_{fonte['id']}"
+        for j, (titulo_g, desc_g, st) in enumerate(agrupar_sql(fonte["sql"]) if fonte.get("sql") else [], 1):
+            if titulo_g:
+                out.append(_md(_cid(nid, dono, fonte["id"], "gmd", str(j)), f"### {titulo_g}\n\n{desc_g}\n" if desc_g else f"### {titulo_g}\n"))
+            out.append(_sql(_cid(nid, dono, fonte["id"], "sql", str(j)), f"{pre}_{j}", st))
+        if fonte.get("python"):
+            out.append(_py(_cid(nid, dono, fonte["id"], "py"), fonte["python"]))
+        return out
+
     for k, p in enumerate(passos, 1):
-        nomes = {x["id"]: x["titulo"] for x in d["nos"]}
         deps = [nomes[x] for x in p.get("depende_de", [])]
         docs = "\n".join(f"- [{x['titulo']}]({x['url']})" for x in p.get("docs", []))
+        roteiro = "\n".join(f"{i}. {t}" for i, t in enumerate(p.get("roteiro", []), 1))
         cells.append(_md(_cid(nid, p["id"], "md"),
                          f"## {k}. {p['titulo']}\n\n"
                          + ("*Passo opcional. Pode ficar para depois do lab.*\n\n" if p.get("opcional") else "")
                          + ("*Requer funções de IA liberadas na conta. Em trial self-service sem cartão cadastrado, este passo falha com \"not available for trial accounts\".*\n\n" if p.get("requer_ia") else "")
                          + f"{p['objetivo']}\n\n"
-                         f"**Recurso:** {p['feature']}  \n**Por que vale a pena:** {p['vantagem']}\n\n"
+                         + (f"{roteiro}\n\n" if roteiro else "")
+                         + f"**Recurso:** {p['feature']}  \n**Por que vale a pena:** {p['vantagem']}\n\n"
                          f"> **Dica.** {p['dica']}\n"
                          + (f"\nVem depois de: {', '.join(deps)}.\n" if deps else "")
                          + ("\n**Arquivos:** " + ", ".join(f"`{a}`" for a in arquivos_de([p])) + "\n" if arquivos_de([p]) else "")
                          + (f"\nPara ler depois:\n{docs}\n" if docs else "")))
-        for j, (titulo_g, desc_g, st) in enumerate(agrupar_sql(p["sql"]) if p.get("sql") else [], 1):
-            if titulo_g:
-                cells.append(_md(_cid(nid, p["id"], "gmd", str(j)), f"### {titulo_g}\n\n{desc_g}\n" if desc_g else f"### {titulo_g}\n"))
-            cells.append(_sql(_cid(nid, p["id"], "sql", str(j)), f"{p['id']}_{j}", st))
-        if p.get("python"):
-            cells.append(_py(_cid(nid, p["id"], "py"), p["python"]))
+        cells += codigo(p["id"], p, False)
+        for inc in p.get("inclui", []):
+            cells += codigo(p["id"], nodes_by_id[inc], True)
         if p.get("consultas"):
             # Consultas para colar fora do notebook (ex.: blocos de dashboard com {{ filter() }}): só leitura.
             cells.append(_md(_cid(nid, p["id"], "cons"),
@@ -352,43 +368,6 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None):
                          "language_info": {"name": "python"}}}
 
 
-def notebook_bundle(passos):
-    """Notebook do code bundle: o Python dos passos que vão para um arquivo .ipynb.
-    Roda sem interação (task ou EXECUTE CODE BUNDLE)."""
-    cells = [_md(_cid("bundle", "capa"), "# Gold com Spark (code bundle)\n\nGerado de mapa/lab-map.yml. "
-                                       "O mesmo código do notebook 03, executado pelo task graph.\n")]
-    for p in passos:
-        cells.append(_md(_cid("bundle", p["id"], "md"), f"## {p['titulo']}\n"))
-        cells.append(_py(_cid("bundle", p["id"], "py"), p["python"]))
-    return {"nbformat": 4, "nbformat_minor": 5, "cells": cells,
-            "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-                         "language_info": {"name": "python"}}}
-
-
-def script_python(passos):
-    """Arquivo .py do code bundle (warehouse): o Python dos passos dentro de run(), sem parâmetros.
-    O task chama arquivo.py:run."""
-    corpo = []
-    for p in passos:
-        codigo = "\n".join(l for l in p["python"].splitlines()
-                           if "get_active_session" not in l)  # a sessão vem do Session.builder abaixo
-        corpo.append(f"# {p['titulo']}\n{codigo.strip()}")
-    corpo = textwrap.indent("\n\n".join(corpo), "    ")
-    return ("# Gerado de mapa/lab-map.yml: o mesmo código do notebook 03, executado pelo task graph.\n"
-            "from snowflake.snowpark import Session\n\n\n"
-            "def run():\n"
-            "    session = Session.builder.getOrCreate()\n\n"
-            + corpo + "\n    return \"ok\"\n")
-
-
-def script_sql(passos):
-    """Arquivo .sql do code bundle: roda com EXECUTE IMMEDIATE FROM '<arquivo>'."""
-    partes = [f"-- {p['titulo']}\n" + p["sql"].strip() for p in passos]
-    return ("-- Gerado de mapa/lab-map.yml: o mesmo SQL do notebook 03, executado pelo task graph.\n"
-            "-- Rode com: EXECUTE IMMEDIATE FROM '<este arquivo>';\n\n"
-            + "\n\n".join(partes) + "\n")
-
-
 # ---------------------------------------------------------------- versão estática do mapa
 def estatico(d):
     """Todo o conteúdo do lab em HTML puro: aparece quando o JavaScript não roda
@@ -401,6 +380,8 @@ def estatico(d):
                   + (' <small>requer IA</small>' if n.get("requer_ia") else "") + "</h4>",
                   f'<p class="feature">Recurso: <b>{e(n["feature"])}</b></p>',
                   f'<p>{e(n["objetivo"])}</p>',
+                  ('<ol class="roteiro">' + "".join(f"<li>{e(t)}</li>" for t in n["roteiro"]) + "</ol>") if n.get("roteiro") else "",
+                  ('<p class="feature">Reúne as células de: ' + ", ".join(e(nodes_by_id[i]["titulo"]) for i in n["inclui"]) + ".</p>") if n.get("inclui") else "",
                   f'<p><strong>Por que vale a pena.</strong> {e(n["vantagem"])}</p>',
                   f'<div class="nota"><strong>Dica.</strong> {e(n["dica"])}</div>']
         for rot, campo in (("Comando", "sql"), ("Python", "python"), ("Consultas para os blocos do dashboard", "consultas"), ("Como conferir", "checkpoint")):
@@ -420,6 +401,26 @@ def estatico(d):
                    + f'<figure class="diagrama">{m["svg"]}</figure><ol class="passos-est">'
                    + "".join(passo(k, n) for k, n in enumerate(ns, 1)) + "</ol></section>")
     return "\n".join(out)
+
+
+def proximos_html(d):
+    """Cartões de "Próximos passos": documentação e vídeos verificados de cada tema."""
+    e = html.escape
+    rot = {"doc": "Documentação", "video": "Vídeo"}
+    out = []
+    for c in d["meta"]["proximos"]:
+        links = "".join(
+            f'<li><span class="tipo">{rot[l["tipo"]]}</span> <a href="{e(l["url"])}" target="_blank" rel="noopener">{e(l["titulo"])}</a></li>'
+            for l in c["links"])
+        out.append(f'<li style="--c:{c["cor"]}"><h3>{e(c["titulo"])}</h3><p>{e(c["descricao"])}</p><ul class="links">{links}</ul></li>')
+    return "\n".join(out)
+
+
+def material_html(d):
+    """Lista "Material deste lab" gerada dos blocos: um notebook por capítulo."""
+    e = html.escape
+    nbs = "".join(f"<li><code>{e(m['notebook'])}</code>: {e(m['nome'].split('. ', 1)[1])}</li>" for m in d["modulos"])
+    return f'<dt>Notebooks</dt><dd>Um notebook por capítulo, em <code>notebooks/</code>, na ordem da história. Cada um abre com o mesmo diagrama do mapa e traz, passo a passo, o comando comentado e a consulta para conferir.<ul class="nbs">{nbs}</ul></dd>'
 
 
 # ---------------------------------------------------------------- README (tabela bloco -> notebook -> arquivos)
@@ -487,26 +488,6 @@ def main():
         nb = notebook(m["id"], m["nome"], m["descricao"], passos, img, cores, d, prox)
         (NOTEBOOKS / m["notebook"]).write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
         gerados.append(m["notebook"])
-    # Um arquivo por camada no code bundle (campo "arquivo" do passo): bronze.sql, silver.py, gold_spark.ipynb, gold_dt.sql.
-    bundle_dir = ROOT / "dcm" / "lab" / "code_bundles" / "transformacoes"
-    shutil.rmtree(bundle_dir, ignore_errors=True)
-    bundle_dir.mkdir(parents=True)
-    por_arquivo = {}
-    for n in d["nos"]:
-        if n.get("arquivo"):
-            por_arquivo.setdefault(n["arquivo"], []).append(n)
-    for nome, passos in por_arquivo.items():
-        if nome.endswith(".ipynb"):
-            conteudo = json.dumps(notebook_bundle(passos), ensure_ascii=False, indent=1)
-        elif nome.endswith(".py"):
-            conteudo = script_python(passos)
-        elif nome.endswith(".sql"):
-            conteudo = script_sql(passos)
-        else:
-            sys.exit(f"ERRO: arquivo de bundle com extensão não suportada: {nome}")
-        (bundle_dir / nome).write_text(conteudo, encoding="utf-8")
-        gerados.append(f"dcm/lab/code_bundles/transformacoes/{nome}")
-
     # Todo arquivo citado no mapa tem de existir (depois de gerado).
     faltando = [(n["id"], a) for n in d["nos"] for a in n.get("arquivos", [])
                 if not (ROOT / a).exists()]
@@ -525,6 +506,7 @@ def main():
     page = page.replace("__VR_LOGO__", logo("vr-logo.png")).replace("__SF_LOGO__", logo("snowflake-logo.png"))
     page = (page.replace("/*__DATA__*/null", data)
                 .replace("__ESTATICO__", estatico(d))
+                .replace("__PROXIMOS__", proximos_html(d)).replace("__MATERIAL__", material_html(d))
                 .replace("__TITULO__", meta["titulo"]).replace("__SUBTITULO__", meta["subtitulo"])
                 .replace("__VERSAO__", str(meta["versao"])).replace("__GERADO__", datetime.date.today().isoformat())
                 .replace("/*__VENDOR__*/", vendor))

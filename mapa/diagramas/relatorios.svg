@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 874 394" width="874" height="394" font-family="Avenir Next, Seravek, Gill Sans, Segoe UI, sans-serif">
+<rect width="100%" height="100%" rx="16" fill="#F6F8F3"/>
+<text x="28" y="38" font-size="19" font-weight="600" fill="#1F3A2E">9. Relatórios</text>
+<path d="M258 269 C290 269, 290 215, 316 215" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M315 211 L322 215 L315 219" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M552 215 C584 215, 584 107, 610 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M609 103 L616 107 L609 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M552 215 C584 215, 584 215, 610 215" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M609 211 L616 215 L609 219" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M552 215 C584 215, 584 323, 610 323" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M609 319 L616 323 L609 327" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<rect x="28" y="118" width="230" height="86" rx="14" fill="#5E6B63" stroke="#5E6B63" stroke-width="1.8"/>
+<circle cx="50" cy="140" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="50" y="144" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="70" y="144" font-size="13.5" font-weight="600" fill="#FFFFFF">IA em SQL</text>
+<text x="70" y="163" font-size="11" fill="#FFFFFF" fill-opacity=".85">AI_CLASSIFY, AI_SENTIMENT,</text>
+<text x="70" y="177" font-size="11" fill="#FFFFFF" fill-opacity=".85">AI_AGG</text>
+<rect x="28" y="226" width="230" height="86" rx="14" fill="#5E6B63" stroke="#5E6B63" stroke-width="1.8"/>
+<circle cx="50" cy="248" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="50" y="252" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="70" y="252" font-size="13.5" font-weight="600" fill="#FFFFFF">Dashboard do diretor</text>
+<text x="70" y="271" font-size="11" fill="#FFFFFF" fill-opacity=".85">Snowflake Dashboards</text>
+<text x="70" y="285" font-size="11" fill="#FFFFFF" fill-opacity=".85">(Workspaces)</text>
+<rect x="322" y="172" width="230" height="86" rx="14" fill="#5E6B63" stroke="#5E6B63" stroke-width="1.8"/>
+<circle cx="344" cy="194" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="344" y="198" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="364" y="198" font-size="13.5" font-weight="600" fill="#FFFFFF">Publicar para o diretor</text>
+<text x="364" y="217" font-size="11" fill="#FFFFFF" fill-opacity=".85">Dashboard artifact +</text>
+<text x="364" y="231" font-size="11" fill="#FFFFFF" fill-opacity=".85">compartilhamento por role</text>
+<rect x="616" y="64" width="230" height="86" rx="14" fill="#F6F8F3" stroke="#5E6B63" stroke-width="1.8" stroke-dasharray="5 4"/>
+<circle cx="638" cy="86" r="12" fill="#5E6B63" fill-opacity=".22"/><text x="638" y="90" font-size="12" font-weight="600" fill="#5E6B63" text-anchor="middle">4</text>
+<text x="658" y="90" font-size="13.5" font-weight="600" fill="#5E6B63">Para depois: relatório</text>
+<text x="658" y="107" font-size="13.5" font-weight="600" fill="#5E6B63">agendado por e-mail</text>
+<text x="658" y="126" font-size="11" fill="#5E6B63" fill-opacity=".85">Task + SYSTEM$SEND_EMAIL</text>
+<rect x="616" y="172" width="230" height="86" rx="14" fill="#F6F8F3" stroke="#5E6B63" stroke-width="1.8" stroke-dasharray="5 4"/>
+<circle cx="638" cy="194" r="12" fill="#5E6B63" fill-opacity=".22"/><text x="638" y="198" font-size="12" font-weight="600" fill="#5E6B63" text-anchor="middle">5</text>
+<text x="658" y="198" font-size="13.5" font-weight="600" fill="#5E6B63">Power BI ou Tableau</text>
+<text x="658" y="215" font-size="13.5" font-weight="600" fill="#5E6B63">(opcional)</text>
+<text x="658" y="234" font-size="11" fill="#5E6B63" fill-opacity=".85">Conector nativo + DirectQuery</text>
+<rect x="616" y="280" width="230" height="86" rx="14" fill="#5E6B63" stroke="#5E6B63" stroke-width="1.8"/>
+<circle cx="638" cy="302" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="638" y="306" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">6</text>
+<text x="658" y="306" font-size="13.5" font-weight="600" fill="#FFFFFF">Quanto custou o seu lab</text>
+<text x="658" y="325" font-size="11" fill="#FFFFFF" fill-opacity=".85">Warehouse Metering + Query</text>
+<text x="658" y="339" font-size="11" fill="#FFFFFF" fill-opacity=".85">History</text>
+</svg>

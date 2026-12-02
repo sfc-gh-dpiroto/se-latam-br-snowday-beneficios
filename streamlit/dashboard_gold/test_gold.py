@@ -47,7 +47,7 @@ def test_divisao_por_zero_nao_quebra():
 
 
 def test_consultas_no_banco_do_lab():
-    assert all(" FROM VR_LAB.GOLD.DT_" in sql for sql in gold.consultas().values())
+    assert all(" FROM VR_LAB.GOLD." in sql for sql in gold.consultas().values())
 
 
 def test_brl():

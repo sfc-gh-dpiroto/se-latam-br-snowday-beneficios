@@ -11,10 +11,10 @@
 <text x="70" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Snowflake Trial (Enterprise)</text>
 <rect x="322" y="64" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
 <circle cx="344" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="344" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">2</text>
-<text x="364" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Roles, banco e recursos</text>
-<text x="364" y="107" font-size="13.5" font-weight="600" fill="#FFFFFF">do lab</text>
-<text x="364" y="126" font-size="11" fill="#FFFFFF" fill-opacity=".85">RBAC + Resource Monitor +</text>
-<text x="364" y="140" font-size="11" fill="#FFFFFF" fill-opacity=".85">Compute Pool</text>
+<text x="364" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Roles, banco, warehouse</text>
+<text x="364" y="107" font-size="13.5" font-weight="600" fill="#FFFFFF">e recursos do lab</text>
+<text x="364" y="126" font-size="11" fill="#FFFFFF" fill-opacity=".85">RBAC + Warehouse + Compute</text>
+<text x="364" y="140" font-size="11" fill="#FFFFFF" fill-opacity=".85">Pool + Resource Monitor</text>
 <rect x="616" y="64" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
 <circle cx="638" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="638" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">3</text>
 <text x="658" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Repositório do lab</text>

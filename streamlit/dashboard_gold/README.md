@@ -14,7 +14,7 @@ O seletor **Ver como** troca a role da conexão:
 | Analista | `LAB_ANALISTA` | Só a carteira dele (`GOVERNANCA.CARTEIRA`) |
 | Diretor | `LAB_DIRETOR` | Todas as empresas, sem dados pessoais |
 
-O dashboard não filtra nada por conta própria. Quem decide as linhas é a row access policy `RAP_CARTEIRA` do bloco 5, aplicada às Dynamic Tables da Gold. Cada perfil usa uma conexão própria, porque a policy é avaliada pela role da sessão.
+O dashboard não filtra nada por conta própria. Quem decide as linhas é a row access policy `RAP_CARTEIRA` do capítulo 7, aplicada às Dynamic Tables da Gold. Cada perfil usa uma conexão própria, porque a policy é avaliada pela role da sessão.
 
 ## Rodar
 
@@ -26,9 +26,8 @@ streamlit run app.py                              # http://localhost:8503
 
 ## Pré-requisitos no lab
 
-- Bloco 3, **Gold com Dynamic Tables**: cria `DT_TENDENCIA_MENSAL`, `DT_GASTO_CATEGORIA` e `DT_SALDO_EMPRESA`.
-- Bloco 5, **Filtro de linhas por carteira**: aplica a `RAP_CARTEIRA`.
-- Bloco 6, **Publicar para o diretor**: concede SELECT nas DTs ao analista e ao diretor. Antes disso, esses perfis mostram um aviso com o passo que falta.
+- Capítulo 4, **As visões da gold**: cria `GASTO_MENSAL` e `SALDO_MENSAL` (Dynamic Tables).
+- Capítulo 7, **Dar acesso às roles de negócio**: concede SELECT nas DTs ao analista e ao diretor; **Filtro de linhas por carteira** aplica a `RAP_CARTEIRA`. Antes disso, esses perfis mostram um aviso com o passo que falta.
 
 ## Regras de cálculo
 

@@ -11,10 +11,9 @@ from decimal import Decimal
 
 import pandas as pd
 
-# As três Dynamic Tables do passo "Gold com Dynamic Tables" (bloco 3), no banco do lab.
-TENDENCIA = "VR_LAB.GOLD.DT_TENDENCIA_MENSAL"
-CATEGORIA = "VR_LAB.GOLD.DT_GASTO_CATEGORIA"
-SALDO = "VR_LAB.GOLD.DT_SALDO_EMPRESA"
+# As Dynamic Tables do capítulo 4 ("Gold com Dynamic Tables"), no banco do lab.
+GASTO = "VR_LAB.GOLD.GASTO_MENSAL"
+SALDO = "VR_LAB.GOLD.SALDO_MENSAL"
 
 # Perfil -> (role, warehouse). O ACCOUNTADMIN usa o warehouse do lab; as roles de negócio consultam no COMPUTE_WH.
 PERFIS = {
@@ -29,8 +28,8 @@ ZERO = Decimal("0.00")
 def consultas() -> dict[str, str]:
     """SQL fixo: nada digitado pelo usuário entra no texto."""
     return {
-        "tendencia": f"SELECT mes, empresa_id, gasto, transacoes FROM {TENDENCIA}",
-        "categoria": f"SELECT mes, empresa_id, categoria, gasto FROM {CATEGORIA}",
+        "tendencia": f"SELECT mes, empresa_id, SUM(gasto) AS gasto, SUM(transacoes) AS transacoes FROM {GASTO} GROUP BY mes, empresa_id",
+        "categoria": f"SELECT mes, empresa_id, categoria, SUM(gasto) AS gasto FROM {GASTO} GROUP BY mes, empresa_id, categoria",
         "saldo": f"SELECT mes, empresa_id, credito, gasto, saldo_nao_utilizado FROM {SALDO}",
     }
 
