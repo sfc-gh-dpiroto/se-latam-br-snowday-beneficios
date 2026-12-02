@@ -46,14 +46,16 @@ def validar(d, check_links):
         for dep in n.get("depende_de", []):
             if dep not in idset:
                 erros.append(f"{n['id']}: depende de '{dep}', que não existe")
-        if n.get("trilha") == "aluno" and not (n.get("sql") or n.get("python") or n.get("consultas") or n.get("inclui") or n.get("roteiro")):
+        if n.get("trilha") == "aluno" and not (n.get("sql") or n.get("python") or n.get("consultas") or n.get("roteiro")):
             avisos.append(f"{n['id']}: passo do aluno sem código (fica só como leitura no notebook)")
         for a in n.get("arquivos", []):
             if a.startswith("/") or ".." in a:
                 erros.append(f"{n['id']}: caminho '{a}' deve ser relativo à raiz do repositório")
-        for dep in n.get("inclui", []):
-            if dep not in idset:
-                erros.append(f"{n['id']}: inclui '{dep}', que não existe")
+        m = next((x for x in d["modulos"] if x["id"] == n.get("modulo")), None)
+        if m and n.get("notebook"):
+            validos = {x["arquivo"] for x in m.get("notebooks", [])} | {m["notebook"]}
+            if n["notebook"] not in validos:
+                erros.append(f"{n['id']}: notebook '{n['notebook']}' não está nos notebooks do bloco {m['id']}")
         for c in ("verifica", "script", "arquivo"):
             if n.get(c):
                 erros.append(f"{n['id']}: campo '{c}' não existe mais (lab de usuário único)")
@@ -297,7 +299,16 @@ def arquivos_de(passos):
     return vistos
 
 
-def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None):
+def notebooks_do_bloco(m, passos):
+    """Notebooks do bloco, na ordem: [(arquivo, titulo, descricao, passos)].
+    Sem o campo "notebooks" no bloco, é um só (o campo "notebook"); o campo "notebook" do passo escolhe o arquivo."""
+    if not m.get("notebooks"):
+        return [(m["notebook"], m["nome"], m["descricao"], passos)]
+    return [(nb["arquivo"], nb["titulo"], nb["descricao"], [p for p in passos if p.get("notebook", m["notebook"]) == nb["arquivo"]])
+            for nb in m["notebooks"]]
+
+
+def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None, sem_role=False):
     nid = chave
     if imagem["png"]:
         anexos = {"diagrama.png": {"image/png": imagem["png"]}}
@@ -314,9 +325,9 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None):
     # O bloco 0 cria o WH_LAB e as roles; os demais abrem com o contexto do lab.
     # O notebook do pipeline roda também como code bundle, que não troca de role: sem USE ROLE.
     if nid != "conta":
-        papel = "" if nid == "pipeline" else "USE ROLE ACCOUNTADMIN;\nUSE SECONDARY ROLES NONE;\n"
+        papel = "" if sem_role else "USE ROLE ACCOUNTADMIN;\nUSE SECONDARY ROLES NONE;\n"
         cells.append(_md(_cid(nid, "ctx-md"), "### Contexto de trabalho\n\nO warehouse e o banco do lab"
-                         + ("" if nid == "pipeline" else ", com o ACCOUNTADMIN como única role ativa")
+                         + ("" if sem_role else ", com o ACCOUNTADMIN como única role ativa")
                          + ", numa célula só. Rode antes dos passos deste notebook.\n"))
         cells.append(_sql(_cid(nid, "ctx-sql"), f"{nid}_contexto",
                           "-- Contexto de trabalho do lab.\n" + papel + "USE WAREHOUSE WH_LAB;\nUSE DATABASE VR_LAB;"))
@@ -352,8 +363,6 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None):
                          + ("\n**Arquivos:** " + ", ".join(f"`{a}`" for a in arquivos_de([p])) + "\n" if arquivos_de([p]) else "")
                          + (f"\nPara ler depois:\n{docs}\n" if docs else "")))
         cells += codigo(p["id"], p, False)
-        for inc in p.get("inclui", []):
-            cells += codigo(p["id"], nodes_by_id[inc], True)
         if p.get("consultas"):
             # Consultas para colar fora do notebook (ex.: blocos de dashboard com {{ filter() }}): só leitura.
             cells.append(_md(_cid(nid, p["id"], "cons"),
@@ -369,6 +378,11 @@ def notebook(chave, titulo, descricao, passos, imagem, cores, d, proximo=None):
 
 
 # ---------------------------------------------------------------- versão estática do mapa
+def nbs_est(m):
+    arqs = [x["arquivo"] for x in m["notebooks"]] if m.get("notebooks") else [m["notebook"]]
+    return ", ".join(f"notebooks/{html.escape(a)}" for a in arqs)
+
+
 def estatico(d):
     """Todo o conteúdo do lab em HTML puro: aparece quando o JavaScript não roda
     (modo "No JavaScript" do Workspace, CSP restrita) e some quando o mapa interativo sobe."""
@@ -381,7 +395,6 @@ def estatico(d):
                   f'<p class="feature">Recurso: <b>{e(n["feature"])}</b></p>',
                   f'<p>{e(n["objetivo"])}</p>',
                   ('<ol class="roteiro">' + "".join(f"<li>{e(t)}</li>" for t in n["roteiro"]) + "</ol>") if n.get("roteiro") else "",
-                  ('<p class="feature">Reúne as células de: ' + ", ".join(e(nodes_by_id[i]["titulo"]) for i in n["inclui"]) + ".</p>") if n.get("inclui") else "",
                   f'<p><strong>Por que vale a pena.</strong> {e(n["vantagem"])}</p>',
                   f'<div class="nota"><strong>Dica.</strong> {e(n["dica"])}</div>']
         for rot, campo in (("Comando", "sql"), ("Python", "python"), ("Consultas para os blocos do dashboard", "consultas"), ("Como conferir", "checkpoint")):
@@ -396,7 +409,7 @@ def estatico(d):
         ns = [n for n in d["nos"] if n["modulo"] == m["id"] and n["trilha"] == "aluno"]
         arqs = "".join(f"<li><code>{e(a)}</code></li>" for a in arquivos_de(ns))
         out.append(f'<section class="bloco-est" id="b-{m["id"]}" style="--c:{m["cor"]}"><h3>{e(m["nome"])}</h3>'
-                   f'<p>{e(m["descricao"])}</p><p class="feature">Notebook: <b>notebooks/{e(m["notebook"])}</b></p>'
+                   f'<p>{e(m["descricao"])}</p><p class="feature">Notebook: <b>{nbs_est(m)}</b></p>'
                    + (f'<p class="feature">Arquivos do bloco:</p><ul class="arquivos">{arqs}</ul>' if arqs else "")
                    + f'<figure class="diagrama">{m["svg"]}</figure><ol class="passos-est">'
                    + "".join(passo(k, n) for k, n in enumerate(ns, 1)) + "</ol></section>")
@@ -429,8 +442,11 @@ README_INI, README_FIM = "<!-- blocos:inicio (gerado por scripts/build_mapa.py) 
 
 def tabela_readme(d):
     linhas = ["| Bloco | Notebook | Arquivos |", "|---|---|---|"]
-    blocos = [(m["nome"], m["notebook"], [n for n in d["nos"] if n["modulo"] == m["id"] and n["trilha"] == "aluno"])
-               for m in d["modulos"]]
+    blocos = []
+    for m in d["modulos"]:
+        ps = [n for n in d["nos"] if n["modulo"] == m["id"] and n["trilha"] == "aluno"]
+        for arq, tit, _, sub in notebooks_do_bloco(m, ps):
+            blocos.append((tit if m.get("notebooks") else m["nome"], arq, sub))
     for nome, nb, passos in blocos:
         arqs = "<br>".join(f"`{a}`" for a in arquivos_de(passos)) or "—"
         linhas.append(f"| {nome} | `notebooks/{nb}` | {arqs} |")
@@ -480,14 +496,22 @@ def main():
         return {"svg": base64.b64encode(svg.encode()).decode(), "png": base64.b64encode(png.read_bytes()).decode() if ok else None, "raw": svg}
 
     gerados = []
-    for i, m in enumerate(d["modulos"]):
+    ordem = [x for m in d["modulos"] for x in ([nb["arquivo"] for nb in m["notebooks"]] if m.get("notebooks") else [m["notebook"]])]
+    sem_role = set(d["meta"].get("notebooks_do_pipeline", []))
+    for m in d["modulos"]:
         passos = [n for n in d["nos"] if n["modulo"] == m["id"] and n["trilha"] == "aluno"]
         img = imagem(m["id"], passos, m["nome"])
         m["svg"] = img["raw"]
-        prox = d["modulos"][i + 1]["notebook"] if i + 1 < len(d["modulos"]) else None
-        nb = notebook(m["id"], m["nome"], m["descricao"], passos, img, cores, d, prox)
-        (NOTEBOOKS / m["notebook"]).write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
-        gerados.append(m["notebook"])
+        for arq, tit, desc, sub in notebooks_do_bloco(m, passos):
+            k = ordem.index(arq)
+            prox = ordem[k + 1] if k + 1 < len(ordem) else None
+            chave = m["id"] if arq == m["notebook"] else re.sub(r"^\d+[a-z]?_", "", Path(arq).stem)  # nome de célula não começa com dígito
+            nb = notebook(chave, tit, desc, sub, img, cores, d, prox, sem_role=arq in sem_role)
+            (NOTEBOOKS / arq).write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
+            gerados.append(arq)
+    for velho in NOTEBOOKS.glob("*.ipynb"):  # notebook que o mapa não gera mais
+        if velho.name not in gerados:
+            velho.unlink()
     # Todo arquivo citado no mapa tem de existir (depois de gerado).
     faltando = [(n["id"], a) for n in d["nos"] for a in n.get("arquivos", [])
                 if not (ROOT / a).exists()]

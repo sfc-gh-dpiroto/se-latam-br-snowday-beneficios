@@ -53,7 +53,9 @@ Não edite os arquivos gerados à mão (`notebooks/`, `mapa/index.html`): altere
 | 0. Sua conta | `notebooks/00_conta.ipynb` | — |
 | 1. Ingestão | `notebooks/01_ingestao.ipynb` | — |
 | 2. Bronze | `notebooks/02_bronze.ipynb` | — |
-| 3. Silver com PySpark | `notebooks/03_silver.ipynb` | — |
+| 3a. Silver com Snowpark | `notebooks/03a_silver_snowpark.ipynb` | — |
+| 3b. Silver com SQL | `notebooks/03b_silver_sql.ipynb` | — |
+| 3c. Silver com Spark | `notebooks/03c_silver_spark.ipynb` | — |
 | 4. Gold com Dynamic Tables | `notebooks/04_gold.ipynb` | — |
 | 5. Pipeline | `notebooks/05_pipeline.ipynb` | — |
 | 6. Orquestração | `notebooks/06_orquestracao.ipynb` | — |
@@ -68,7 +70,7 @@ Não edite os arquivos gerados à mão (`notebooks/`, `mapa/index.html`): altere
 | Pasta | Conteúdo |
 |---|---|
 | `mapa/` | Fonte (`lab-map.yml`), template e o mapa gerado (`index.html`, autocontido) |
-| `notebooks/` | Os notebooks 00 a 10 (Workspace notebooks), um por capítulo |
+| `notebooks/` | Os notebooks 00 a 10 (Workspace notebooks), um por capítulo; a silver tem três (03a, 03b e 03c) |
 | `ingestao/` | Gerador de dados: `config.yml`, `ingestor.py` e os templates SQL (`sql/`) |
 | `portal/instrutor/` | Portal do professor (Next.js, local, com senha): configura e controla o gerador |
 | `streamlit/dashboard_gold/` | Dashboard da camada Gold, respeitando a governança |

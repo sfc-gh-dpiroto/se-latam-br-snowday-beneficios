@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2638 178" width="2638" height="178" font-family="Avenir Next, Seravek, Gill Sans, Segoe UI, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3226 178" width="3226" height="178" font-family="Avenir Next, Seravek, Gill Sans, Segoe UI, sans-serif">
 <rect width="100%" height="100%" rx="16" fill="#F6F8F3"/>
 <text x="28" y="38" font-size="19" font-weight="600" fill="#1F3A2E">3. Silver com PySpark</text>
 <path d="M258 107 C290 107, 290 107, 316 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M315 103 L322 107 L315 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
@@ -9,46 +9,56 @@
 <path d="M1728 107 C1760 107, 1760 107, 1786 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M1785 103 L1792 107 L1785 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
 <path d="M2022 107 C2054 107, 2054 107, 2080 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M2079 103 L2086 107 L2079 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
 <path d="M2316 107 C2348 107, 2348 107, 2374 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M2373 103 L2380 107 L2373 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M2610 107 C2642 107, 2642 107, 2668 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M2667 103 L2674 107 L2667 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M2904 107 C2936 107, 2936 107, 2962 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M2961 103 L2968 107 L2961 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
 <rect x="28" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
 <circle cx="50" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="50" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">1</text>
-<text x="70" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">As tabelas da silver</text>
+<text x="70" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Snowpark: as tabelas</text>
 <text x="70" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">DDL com tipos explícitos</text>
 <rect x="322" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
 <circle cx="344" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="344" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">2</text>
-<text x="364" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Abrir a sessão Spark</text>
-<text x="364" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Snowpark Connect for Apache</text>
-<text x="364" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">Spark</text>
+<text x="364" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Snowpark: empresas</text>
+<text x="364" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Snowpark Python (DataFrames)</text>
 <rect x="616" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
 <circle cx="638" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="638" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">3</text>
-<text x="658" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Silver: empresas</text>
-<text x="658" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">PySpark: dropDuplicates +</text>
-<text x="658" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">when/otherwise</text>
+<text x="658" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Snowpark: beneficiários</text>
+<text x="658" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Snowpark Python: datas e</text>
+<text x="658" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">faixas</text>
 <rect x="910" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
 <circle cx="932" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="932" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">4</text>
-<text x="952" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Silver:</text>
-<text x="952" y="107" font-size="13.5" font-weight="600" fill="#FFFFFF">estabelecimentos</text>
-<text x="952" y="126" font-size="11" fill="#FFFFFF" fill-opacity=".85">PySpark: join com a tabela de</text>
-<text x="952" y="140" font-size="11" fill="#FFFFFF" fill-opacity=".85">MCC</text>
+<text x="952" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">SQL: a tabela</text>
+<text x="952" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">DDL com tipos explícitos</text>
 <rect x="1204" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
 <circle cx="1226" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="1226" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">5</text>
-<text x="1246" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Silver: beneficiários</text>
-<text x="1246" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">PySpark: datas e faixas</text>
+<text x="1246" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">SQL: eventos do app</text>
+<text x="1246" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">SQL: VARIANT em colunas +</text>
+<text x="1246" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">QUALIFY</text>
 <rect x="1498" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
 <circle cx="1520" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="1520" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">6</text>
-<text x="1540" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Silver: recargas e</text>
-<text x="1540" y="107" font-size="13.5" font-weight="600" fill="#FFFFFF">reclamações</text>
-<text x="1540" y="126" font-size="11" fill="#FFFFFF" fill-opacity=".85">PySpark: filtros e</text>
-<text x="1540" y="140" font-size="11" fill="#FFFFFF" fill-opacity=".85">deduplicação</text>
+<text x="1540" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Spark: as tabelas</text>
+<text x="1540" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">DDL com tipos explícitos</text>
 <rect x="1792" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
 <circle cx="1814" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="1814" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">7</text>
-<text x="1834" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Silver: eventos do app</text>
-<text x="1834" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">PySpark: JSON em colunas</text>
+<text x="1834" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Spark: abrir a sessão</text>
+<text x="1834" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Snowpark Connect for Apache</text>
+<text x="1834" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">Spark</text>
 <rect x="2086" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
 <circle cx="2108" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="2108" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">8</text>
-<text x="2128" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Silver: transações</text>
-<text x="2128" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">PySpark: janelas e joins</text>
+<text x="2128" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Spark: estabelecimentos</text>
+<text x="2128" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">PySpark: join com a tabela de</text>
+<text x="2128" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">MCC</text>
 <rect x="2380" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
 <circle cx="2402" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="2402" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">9</text>
-<text x="2422" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Validar a silver</text>
-<text x="2422" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Conciliação e tipos</text>
+<text x="2422" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Spark: recargas e</text>
+<text x="2422" y="107" font-size="13.5" font-weight="600" fill="#FFFFFF">reclamações</text>
+<text x="2422" y="126" font-size="11" fill="#FFFFFF" fill-opacity=".85">PySpark: filtros e</text>
+<text x="2422" y="140" font-size="11" fill="#FFFFFF" fill-opacity=".85">deduplicação</text>
+<rect x="2674" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
+<circle cx="2696" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="2696" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">10</text>
+<text x="2716" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Spark: transações</text>
+<text x="2716" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">PySpark: janelas e joins</text>
+<rect x="2968" y="64" width="230" height="86" rx="14" fill="#C08A2B" stroke="#C08A2B" stroke-width="1.8"/>
+<circle cx="2990" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="2990" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">11</text>
+<text x="3010" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Spark: validar a silver</text>
+<text x="3010" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Conciliação e tipos</text>
 </svg>
