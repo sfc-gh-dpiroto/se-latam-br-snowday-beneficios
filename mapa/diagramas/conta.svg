@@ -1,38 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1462 286" width="1462" height="286" font-family="Avenir Next, Seravek, Gill Sans, Segoe UI, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1462 178" width="1462" height="178" font-family="Avenir Next, Seravek, Gill Sans, Segoe UI, sans-serif">
 <rect width="100%" height="100%" rx="16" fill="#F6F8F3"/>
 <text x="28" y="38" font-size="19" font-weight="600" fill="#1F3A2E">0. Sua conta</text>
-<path d="M258 161 C290 161, 290 161, 316 161" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M315 157 L322 161 L315 165" fill="none" stroke="#7E9487" stroke-width="1.6"/>
-<path d="M552 161 C584 161, 584 161, 610 161" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M609 157 L616 161 L609 165" fill="none" stroke="#7E9487" stroke-width="1.6"/>
-<path d="M846 161 C878 161, 878 107, 904 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M903 103 L910 107 L903 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
-<path d="M846 161 C878 161, 878 215, 904 215" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M903 211 L910 215 L903 219" fill="none" stroke="#7E9487" stroke-width="1.6"/>
-<path d="M1140 107 C1172 107, 1172 161, 1198 161" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M1197 157 L1204 161 L1197 165" fill="none" stroke="#7E9487" stroke-width="1.6"/>
-<rect x="28" y="118" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
-<circle cx="50" cy="140" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="50" y="144" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">1</text>
-<text x="70" y="144" font-size="13.5" font-weight="600" fill="#FFFFFF">Criar a sua conta trial</text>
-<text x="70" y="163" font-size="11" fill="#FFFFFF" fill-opacity=".85">Snowflake Trial (Enterprise)</text>
-<rect x="322" y="118" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
-<circle cx="344" cy="140" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="344" y="144" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">2</text>
-<text x="364" y="144" font-size="13.5" font-weight="600" fill="#FFFFFF">Roles, banco e recursos</text>
-<text x="364" y="161" font-size="13.5" font-weight="600" fill="#FFFFFF">do lab</text>
-<text x="364" y="180" font-size="11" fill="#FFFFFF" fill-opacity=".85">RBAC + Resource Monitor +</text>
-<text x="364" y="194" font-size="11" fill="#FFFFFF" fill-opacity=".85">Compute Pool</text>
-<rect x="616" y="118" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
-<circle cx="638" cy="140" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="638" y="144" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">3</text>
-<text x="658" y="144" font-size="13.5" font-weight="600" fill="#FFFFFF">Repositório do lab</text>
-<text x="658" y="163" font-size="11" fill="#FFFFFF" fill-opacity=".85">Git Repository</text>
+<path d="M258 107 C290 107, 290 107, 316 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M315 103 L322 107 L315 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M552 107 C584 107, 584 107, 610 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M609 103 L616 107 L609 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M846 107 C878 107, 878 107, 904 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M903 103 L910 107 L903 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M1140 107 C1172 107, 1172 107, 1198 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M1197 103 L1204 107 L1197 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<rect x="28" y="64" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
+<circle cx="50" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="50" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="70" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Criar a sua conta trial</text>
+<text x="70" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Snowflake Trial (Enterprise)</text>
+<rect x="322" y="64" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
+<circle cx="344" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="344" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="364" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Roles, banco e recursos</text>
+<text x="364" y="107" font-size="13.5" font-weight="600" fill="#FFFFFF">do lab</text>
+<text x="364" y="126" font-size="11" fill="#FFFFFF" fill-opacity=".85">RBAC + Resource Monitor +</text>
+<text x="364" y="140" font-size="11" fill="#FFFFFF" fill-opacity=".85">Compute Pool</text>
+<rect x="616" y="64" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
+<circle cx="638" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="638" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="658" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Repositório do lab</text>
+<text x="658" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Git Repository</text>
 <rect x="910" y="64" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
 <circle cx="932" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="932" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">4</text>
 <text x="952" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">O bucket com os dados</text>
 <text x="952" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Stage externo (S3)</text>
-<rect x="910" y="172" width="230" height="86" rx="14" fill="#F6F8F3" stroke="#2F5D8A" stroke-width="1.8" stroke-dasharray="5 4"/>
-<circle cx="932" cy="194" r="12" fill="#2F5D8A" fill-opacity=".22"/><text x="932" y="198" font-size="12" font-weight="600" fill="#2F5D8A" text-anchor="middle">5</text>
-<text x="952" y="198" font-size="13.5" font-weight="600" fill="#2F5D8A">Plano B: dados gerados</text>
-<text x="952" y="215" font-size="13.5" font-weight="600" fill="#2F5D8A">na sua conta</text>
-<text x="952" y="234" font-size="11" fill="#2F5D8A" fill-opacity=".85">Stage interno + stored</text>
-<text x="952" y="248" font-size="11" fill="#2F5D8A" fill-opacity=".85">procedure</text>
-<rect x="1204" y="118" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
-<circle cx="1226" cy="140" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="1226" y="144" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">6</text>
-<text x="1246" y="144" font-size="13.5" font-weight="600" fill="#FFFFFF">Documentos e formatos</text>
-<text x="1246" y="161" font-size="13.5" font-weight="600" fill="#FFFFFF">de arquivo</text>
-<text x="1246" y="180" font-size="11" fill="#FFFFFF" fill-opacity=".85">Stage interno + File Formats</text>
+<rect x="1204" y="64" width="230" height="86" rx="14" fill="#2F5D8A" stroke="#2F5D8A" stroke-width="1.8"/>
+<circle cx="1226" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="1226" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="1246" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Documentos e formatos</text>
+<text x="1246" y="107" font-size="13.5" font-weight="600" fill="#FFFFFF">de arquivo</text>
+<text x="1246" y="126" font-size="11" fill="#FFFFFF" fill-opacity=".85">Stage interno + File Formats</text>
 </svg>

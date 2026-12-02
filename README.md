@@ -14,7 +14,7 @@ Os dados sintéticos chegam a um bucket S3, gravados periodicamente pelo gerador
    - o Git repository do lab;
    - o stage externo sobre o bucket público do lab (`s3://se-br-oregon-snowday-680819126187-us-west-2-an/beneficios/`), sem storage integration nem credencial.
 
-   Se o bucket não liberar a tempo, use o **plano B** do bloco 0: os mesmos dados gerados dentro da conta, num stage interno.
+   Os dados vêm sempre do bucket S3 do lab: o gerador do instrutor grava lá, e nenhum notebook gera dados.
 
 ## Para o instrutor: gerador de dados e portal
 

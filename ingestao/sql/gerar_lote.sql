@@ -1,9 +1,9 @@
 -- Procedure GERAR_LOTE do Snowday VR: grava dados sintéticos num stage, uma pasta por tabela e horário.
 -- Template com {{schema}} (onde ficam a procedure e a auditoria) e {{stage}} (destino dos arquivos).
 -- Usado de dois jeitos:
---   * ingestao/ingestor.py, na conta com a storage integration (stage externo sobre o bucket);
---   * no lab, plano B sem S3: EXECUTE IMMEDIATE FROM '<repo>/ingestao/sql/gerar_lote.sql'
---       USING (schema => 'VR_LAB.RAW', stage => 'VR_LAB.RAW.STG_VR');  (stage interno da trial)
+--   * ingestao/ingestor.py, na conta com a storage integration (stage externo sobre o bucket),
+--     ou num stage interno da mesma conta quando o destino é um diretório local.
+-- O lab do participante não usa esta procedure: os notebooks sempre leem o bucket.
 -- Dados 100% sintéticos: CPF, nomes e e-mails gerados; nenhum dado real.
 
 -- Registro de cada lote gravado (auditoria do loop).
@@ -54,11 +54,17 @@ BEGIN
              'L' || LPAD(e::STRING, 4, '0') AS estabelecimento_id,
              ARRAY_CONSTRUCT('VR Refeição', 'VR Refeição', 'VR Alimentação', 'VR Alimentação',
                              'VR Multi', 'VR Mobilidade', 'VR Alimentação')[MOD(e, 7)]::STRING AS produto,
-             -- Texto, como chega de um sistema legado; 0,2% sujo de propósito (N/D).
-             IFF(sujo <= 2, 'N/D', TO_VARCHAR(ROUND(lo + r * (hi - lo), 2), 'FM999990.00')) AS valor,
+             -- Tipos reais no Parquet: valor NUMBER(18,2) (DECIMAL, nunca FLOAT), ts TIMESTAMP_NTZ, dt DATE.
+             -- 0,2% sem valor de propósito (NULL), como chega quando a origem não informa.
+             IFF(sujo <= 2, NULL, ROUND(lo + r * (hi - lo), 2))::NUMBER(18, 2) AS valor,
              ARRAY_CONSTRUCT('5812', '5814', '5411', '5462', '5912', '4121', '5499')[MOD(e, 7)]::STRING AS mcc,
-             TO_VARCHAR(instante, 'YYYY-MM-DD HH24:MI:SS') AS ts,
-             TO_VARCHAR(TO_DATE(instante), 'YYYY-MM-DD') AS dt
+             instante::TIMESTAMP_NTZ AS ts,
+             TO_DATE(instante) AS dt,
+             -- Onde a compra aconteceu: a cidade do estabelecimento, com até ~5 km de variação (DOUBLE).
+             (ARRAY_CONSTRUCT(-23.5505, -22.9068, -19.9167, -25.4284, -30.0346, -12.9777, -8.0476, -27.5954, -16.6869, -15.7939)[MOD(e * 3, 10)]::DOUBLE
+               + (UNIFORM(-500, 500, RANDOM()) / 10000)::DOUBLE)::DOUBLE AS latitude,
+             (ARRAY_CONSTRUCT(-46.6333, -43.1729, -43.9345, -49.2733, -51.2177, -38.5016, -34.8770, -48.5480, -49.2648, -47.8828)[MOD(e * 3, 10)]::DOUBLE
+               + (UNIFORM(-500, 500, RANDOM()) / 10000)::DOUBLE)::DOUBLE AS longitude
         FROM (
           SELECT g.*,
                  ARRAY_CONSTRUCT(18, 12, 40, 6, 15, 9, 15)[MOD(e, 7)]::NUMBER(18, 2) AS lo,
@@ -75,7 +81,7 @@ BEGIN
                          UNIFORM(1, 1000, RANDOM()) AS sujo
                     FROM TABLE(GENERATOR(ROWCOUNT => :qtd))) g);
     IF (modo = 'SEED') THEN
-      DELETE FROM {{schema}}.TMP_TRX WHERE TO_DATE(dt) < DATEADD(month, -12, DATE_TRUNC('month', :d)) OR TO_DATE(dt) > :d;
+      DELETE FROM {{schema}}.TMP_TRX WHERE dt < DATEADD(month, -12, DATE_TRUNC('month', :d)) OR dt > :d;
     END IF;
     -- Duplicados de propósito: o mesmo registro reenviado pela origem.
     INSERT INTO {{schema}}.TMP_TRX SELECT * FROM {{schema}}.TMP_TRX WHERE MOD(RIGHT(transacao_id, 8)::NUMBER, 400) = 0;

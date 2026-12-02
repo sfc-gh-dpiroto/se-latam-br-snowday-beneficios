@@ -13,15 +13,17 @@ def run():
 
     db = "VR_LAB"
 
-    # 1. Limpeza: valor vira NUMBER(18,2) (nunca FLOAT), datas tipadas, inválidos fora.
+    # 1. Limpeza: valor nulo ou não positivo fica fora. Os tipos já chegam certos do Parquet:
+    #    valor NUMBER(18,2) (nunca FLOAT), dt DATE, latitude e longitude DOUBLE.
+    #    O ts chega como TIMESTAMP_LTZ (o Parquet marca o horário como UTC): volta para NTZ em UTC,
+    #    sem depender do fuso da sessão, e fica coerente com dt.
     bronze = session.table(f"{db}.BRONZE.TRANSACOES")
     limpa = (bronze
-             .with_column("VALOR_NUM", F.sql_expr("TRY_TO_NUMBER(valor, 18, 2)"))
-             .filter(F.col("VALOR_NUM").is_not_null())
+             .filter(F.col("VALOR").is_not_null() & (F.col("VALOR") > 0))
              .select("TRANSACAO_ID", "CARTAO_ID", "BENEFICIARIO_ID", "EMPRESA_ID", "ESTABELECIMENTO_ID", "PRODUTO",
-                     F.col("VALOR_NUM").alias("VALOR"), "MCC",
-                     F.sql_expr("TRY_TO_TIMESTAMP_NTZ(ts)").alias("TS"),
-                     F.sql_expr("TRY_TO_DATE(dt)").alias("DT")))
+                     F.col("VALOR").cast(DecimalType(18, 2)).alias("VALOR"), "MCC",
+                     F.sql_expr("CONVERT_TIMEZONE('UTC', ts)::TIMESTAMP_NTZ").alias("TS"), "DT",
+                     "LATITUDE", "LONGITUDE"))
 
     # 2. Duplicados: fica a versão mais recente de cada transação.
     ultima = Window.partition_by("TRANSACAO_ID").order_by(F.col("TS").desc())

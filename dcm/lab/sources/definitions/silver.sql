@@ -12,8 +12,10 @@ DEFINE TABLE VR_LAB.SILVER.TRANSACOES (
   valor               NUMBER(18, 2),
   mcc                 STRING,
   ts                  TIMESTAMP_NTZ,
-  dt                  DATE
-) COMMENT = 'Transações limpas: valor numérico, tipos corrigidos, sem duplicados';
+  dt                  DATE,
+  latitude            DOUBLE,
+  longitude           DOUBLE
+) COMMENT = 'Transações limpas: valor presente e positivo, sem duplicados';
 
 DEFINE TABLE VR_LAB.SILVER.TRANSACOES_ENRIQ (
   transacao_id        STRING,
@@ -26,6 +28,8 @@ DEFINE TABLE VR_LAB.SILVER.TRANSACOES_ENRIQ (
   mcc                 STRING,
   ts                  TIMESTAMP_NTZ,
   dt                  DATE,
+  latitude            DOUBLE,
+  longitude           DOUBLE,
   nome_fantasia       STRING,
   cidade              STRING,
   uf                  STRING,

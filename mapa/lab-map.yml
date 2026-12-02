@@ -166,7 +166,7 @@ nos:
     depende_de: [c_repo]
     tempo_min: 5
     objetivo: "Ligar a sua conta ao bucket S3 onde o gerador do instrutor grava os dados, uma pasta por tabela e horário de ingestão."
-    dica: "O bucket do lab é de leitura pública, então o stage aponta direto para a URL, sem storage integration e sem credencial. Se o LIST falhar com 'Access Denied', o bucket ainda não está liberado: use o plano B logo abaixo."
+    dica: "O bucket do lab é de leitura pública, então o stage aponta direto para a URL, sem storage integration e sem credencial. Se o LIST falhar com 'Access Denied', o bucket ainda não está liberado: avise o instrutor."
     vantagem: "Uma instrução e os arquivos do bucket já podem ser listados, consultados e carregados."
     sql: |
       -- ## Stage do bucket: o schema RAW e o stage externo que lê o bucket público do lab.
@@ -181,41 +181,6 @@ nos:
     checkpoint: "LIST @VR_LAB.RAW.STG_VR/empresas/;"
     docs:
       - {titulo: "CREATE STAGE (externo)", url: "https://docs.snowflake.com/en/sql-reference/sql/create-stage"}
-
-  - id: c_s3_b
-    modulo: conta
-    trilha: aluno
-    opcional: true
-    titulo: "Plano B: dados gerados na sua conta"
-    feature: "Stage interno + stored procedure"
-    depende_de: [c_repo]
-    tempo_min: 5
-    objetivo: "Só se o bucket não liberar a tempo: gerar os mesmos dados dentro da sua conta, num stage interno com o mesmo nome e a mesma estrutura de pastas."
-    dica: "Rode este passo em vez do anterior, nunca os dois. O resto do lab funciona igual: o stage continua VR_LAB.RAW.STG_VR. Para simular dados chegando, o passo de ingestão contínua grava um lote novo com a procedure."
-    vantagem: "O lab não depende de nada fora da conta: a mesma procedure que alimenta o bucket roda aqui."
-    sql: |
-      -- ## Stage interno no lugar do bucket: o schema RAW e um stage com o mesmo nome do stage do bucket.
-      -- O resto do lab não muda: tudo continua lendo VR_LAB.RAW.STG_VR.
-      USE ROLE ACCOUNTADMIN;
-      CREATE SCHEMA IF NOT EXISTS VR_LAB.RAW COMMENT = 'Landing: o bucket, os documentos e os formatos de arquivo';
-      CREATE STAGE IF NOT EXISTS VR_LAB.RAW.STG_VR
-        DIRECTORY = (ENABLE = TRUE)
-        ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE')
-        COMMENT = 'Plano B: dados gerados na própria conta';
-      
-      -- ## Gerador de dados: cria a procedure GERAR_LOTE, a mesma que alimenta o bucket, lida do repositório.
-      -- O USING preenche o schema da procedure e o stage de destino.
-      USE ROLE ACCOUNTADMIN;
-      EXECUTE IMMEDIATE FROM @VR_LAB.GIT.SNOWDAY/branches/main/ingestao/sql/gerar_lote.sql
-        USING (schema => 'VR_LAB.RAW', stage => 'VR_LAB.RAW.STG_VR');
-      
-      -- ## Histórico: grava 12 meses fechados e o mês corrente no stage (cerca de 30 segundos).
-      -- Cerca de 550 mil transações, mais eventos, reclamações, empresas, estabelecimentos, beneficiários e recargas.
-      USE ROLE ACCOUNTADMIN;
-      USE WAREHOUSE COMPUTE_WH;
-      CALL VR_LAB.RAW.GERAR_LOTE(CURRENT_TIMESTAMP()::TIMESTAMP_NTZ, 'seed', 600000, NULL);
-      ALTER STAGE VR_LAB.RAW.STG_VR REFRESH;
-    checkpoint: "SELECT tabela, pasta, linhas FROM VR_LAB.RAW.LOTES ORDER BY ingerido_em DESC;"
 
   - id: c_raw
     modulo: conta
@@ -241,9 +206,10 @@ nos:
       ALTER STAGE VR_LAB.RAW.STG_DOCS REFRESH;
       
       -- ## Formatos de arquivo e categorias de MCC: como ler Parquet e JSON, e a tabela de categoria de cada estabelecimento.
-      -- O scanner vetorizado acelera a leitura de Parquet; STRIP_OUTER_ARRAY lê arrays JSON linha a linha.
+      -- O scanner vetorizado acelera a leitura de Parquet e USE_LOGICAL_TYPE lê DATE, TIMESTAMP e DECIMAL com o tipo certo;
+      -- STRIP_OUTER_ARRAY lê arrays JSON linha a linha.
       USE ROLE ACCOUNTADMIN;
-      CREATE FILE FORMAT IF NOT EXISTS VR_LAB.RAW.FF_PARQUET TYPE = PARQUET USE_VECTORIZED_SCANNER = TRUE;
+      CREATE FILE FORMAT IF NOT EXISTS VR_LAB.RAW.FF_PARQUET TYPE = PARQUET USE_VECTORIZED_SCANNER = TRUE USE_LOGICAL_TYPE = TRUE;
       CREATE FILE FORMAT IF NOT EXISTS VR_LAB.RAW.FF_JSON TYPE = JSON STRIP_OUTER_ARRAY = TRUE;
       -- Categoria de negócio de cada MCC (código do tipo de estabelecimento).
       CREATE OR REPLACE VIEW VR_LAB.RAW.MCC_CATEGORIAS AS
@@ -347,6 +313,7 @@ nos:
              ROUND(SUM(SIZE) / 1e6, 1) AS mb,
              MAX(LAST_MODIFIED) AS ultima
         FROM DIRECTORY(@VR_LAB.RAW.STG_VR)
+       WHERE RELATIVE_PATH RLIKE '.*[.](parquet|json|json[.]gz)'
        GROUP BY 1
        ORDER BY 1;
       -- ## Pastas de transações: cada lote numa pasta própria, por data e hora
@@ -397,35 +364,41 @@ nos:
     depende_de: [a_infer]
     tempo_min: 10
     objetivo: "Carregar o histórico de transações e as dimensões na bronze."
-    dica: "O COPY lembra dos arquivos já carregados por 64 dias: rodar de novo não duplica dados."
+    dica: "O COPY lembra dos arquivos já carregados por 64 dias: rodar de novo não duplica dados. O PATTERN carrega só .parquet: arquivos como o .DS_Store do Finder, que vão junto quando uma pasta do Mac sobe para o bucket, ficam de fora (ao subir, use aws s3 sync --exclude \".DS_Store\")."
     vantagem: "Carga paralela e idempotente, cobrada só pelo tempo de warehouse."
     sql: |
       -- ## Carga do histórico: transações e dimensões do bucket para a bronze, mapeando colunas pelo nome
       -- Histórico de transações, mapeando colunas pelo nome.
       COPY INTO VR_LAB.BRONZE.TRANSACOES
         FROM @VR_LAB.RAW.STG_VR/transacoes/
+        PATTERN = '.*[.]parquet'
         FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
         MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE
         ON_ERROR = ABORT_STATEMENT;
       -- As dimensões seguem o mesmo padrão, nas tabelas que o seu DCM declarou.
       COPY INTO VR_LAB.BRONZE.EMPRESAS
         FROM @VR_LAB.RAW.STG_VR/empresas/
+        PATTERN = '.*[.]parquet'
         FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
         MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
       COPY INTO VR_LAB.BRONZE.ESTABELECIMENTOS
         FROM @VR_LAB.RAW.STG_VR/estabelecimentos/
+        PATTERN = '.*[.]parquet'
         FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
         MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
       COPY INTO VR_LAB.BRONZE.BENEFICIARIOS
         FROM @VR_LAB.RAW.STG_VR/beneficiarios/
+        PATTERN = '.*[.]parquet'
         FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
         MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
       COPY INTO VR_LAB.BRONZE.RECARGAS
         FROM @VR_LAB.RAW.STG_VR/recargas/
+        PATTERN = '.*[.]parquet'
         FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
         MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
       COPY INTO VR_LAB.BRONZE.RECLAMACOES
         FROM @VR_LAB.RAW.STG_VR/reclamacoes/
+        PATTERN = '.*[.]parquet'
         FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
         MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
     checkpoint: "SELECT COUNT(*) AS linhas, MIN(dt) AS de, MAX(dt) AS ate FROM VR_LAB.BRONZE.TRANSACOES;"
@@ -447,6 +420,7 @@ nos:
       -- Os eventos chegam como JSON e ficam numa coluna VARIANT.
       COPY INTO VR_LAB.BRONZE.EVENTOS_APP (payload, arquivo)
         FROM (SELECT $1, METADATA$FILENAME FROM @VR_LAB.RAW.STG_VR/eventos_app/)
+        PATTERN = '.*[.]json([.]gz)?'
         FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_JSON');
       -- ## Consulta ao JSON: campos aninhados lidos com a notação de caminho
       -- Notação de caminho lê campos aninhados.
@@ -467,20 +441,9 @@ nos:
     depende_de: [a_copy]
     tempo_min: 10
     objetivo: "Carregar sozinho cada lote novo que chegar ao bucket."
-    dica: "O gerador grava uma pasta nova a cada lote (o loop do instrutor, ou a procedure no plano B). Rode o checkpoint e veja os arquivos novos em COPY_HISTORY. A EXECUTE TASK roda na hora, sem esperar os 5 minutos."
+    dica: "O gerador do instrutor grava uma pasta nova no bucket a cada lote. Rode o checkpoint e veja os arquivos novos em COPY_HISTORY. A EXECUTE TASK roda na hora, sem esperar os 5 minutos."
     vantagem: "Ingestão automática, sem orquestrador externo."
     sql: |
-      -- ## Lote novo (só no plano B): grava um lote na sua conta; com o bucket, o gerador do instrutor já grava
-      -- Plano B (sem bucket): grave você mesmo um lote novo. Com o bucket, o gerador do instrutor já grava.
-      EXECUTE IMMEDIATE $$
-      BEGIN
-        IF (EXISTS (SELECT 1 FROM VR_LAB.INFORMATION_SCHEMA.PROCEDURES
-                     WHERE procedure_schema = 'RAW' AND procedure_name = 'GERAR_LOTE')) THEN
-          CALL VR_LAB.RAW.GERAR_LOTE(CURRENT_TIMESTAMP()::TIMESTAMP_NTZ, 'lote', 2000, NULL);
-          ALTER STAGE VR_LAB.RAW.STG_VR REFRESH;
-        END IF;
-      END;
-      $$;
       -- ## Task de ingestão: a cada 5 minutos carrega as pastas novas; nasce suspensa e é ligada aqui
       -- A cada 5 minutos, carrega as pastas novas de transacoes/. O COPY ignora o que já carregou.
       CREATE OR REPLACE TASK VR_LAB.BRONZE.TSK_INGESTAO_CONTINUA
@@ -489,6 +452,7 @@ nos:
       AS
         COPY INTO VR_LAB.BRONZE.TRANSACOES
           FROM @VR_LAB.RAW.STG_VR/transacoes/
+          PATTERN = '.*[.]parquet'
           FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
           MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
       -- Tasks nascem suspensas.
@@ -518,6 +482,7 @@ nos:
       -- Pastas novas de transações. O COPY ignora os arquivos já carregados.
       COPY INTO VR_LAB.BRONZE.TRANSACOES
         FROM @VR_LAB.RAW.STG_VR/transacoes/
+        PATTERN = '.*[.]parquet'
         FILE_FORMAT = (FORMAT_NAME = 'VR_LAB.RAW.FF_PARQUET')
         MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE;
     checkpoint: "SELECT COUNT(*) AS linhas, MAX(dt) AS ultimo_dia FROM VR_LAB.BRONZE.TRANSACOES;"
@@ -532,7 +497,7 @@ nos:
     tempo_min: 20
     arquivo: silver.py
     objetivo: "Limpar e enriquecer as transações com Snowpark: valor numérico, tipos corretos, sem duplicados, com estabelecimento, categoria do MCC e gasto acumulado do beneficiário no mês."
-    dica: "O DataFrame do Snowpark é preguiçoso: nada roda até o save_as_table, e aí tudo vira um único SQL executado no seu warehouse. TRY_TO_NUMBER devolve NULL para 'N/D', e essas linhas saem da silver."
+    dica: "O DataFrame do Snowpark é preguiçoso: nada roda até o save_as_table, e aí tudo vira um único SQL executado no seu warehouse. Transações com valor nulo (0,2% chegam assim da origem) ou não positivo saem da silver."
     vantagem: "Transformação em Python sem tirar dado do Snowflake e sem cluster: escala com o warehouse."
     python: |
       # Snowpark: DataFrames em Python executados como SQL no seu warehouse.
@@ -544,15 +509,17 @@ nos:
       session = get_active_session()
       db = "VR_LAB"
 
-      # 1. Limpeza: valor vira NUMBER(18,2) (nunca FLOAT), datas tipadas, inválidos fora.
+      # 1. Limpeza: valor nulo ou não positivo fica fora. Os tipos já chegam certos do Parquet:
+      #    valor NUMBER(18,2) (nunca FLOAT), dt DATE, latitude e longitude DOUBLE.
+      #    O ts chega como TIMESTAMP_LTZ (o Parquet marca o horário como UTC): volta para NTZ em UTC,
+      #    sem depender do fuso da sessão, e fica coerente com dt.
       bronze = session.table(f"{db}.BRONZE.TRANSACOES")
       limpa = (bronze
-               .with_column("VALOR_NUM", F.sql_expr("TRY_TO_NUMBER(valor, 18, 2)"))
-               .filter(F.col("VALOR_NUM").is_not_null())
+               .filter(F.col("VALOR").is_not_null() & (F.col("VALOR") > 0))
                .select("TRANSACAO_ID", "CARTAO_ID", "BENEFICIARIO_ID", "EMPRESA_ID", "ESTABELECIMENTO_ID", "PRODUTO",
-                       F.col("VALOR_NUM").alias("VALOR"), "MCC",
-                       F.sql_expr("TRY_TO_TIMESTAMP_NTZ(ts)").alias("TS"),
-                       F.sql_expr("TRY_TO_DATE(dt)").alias("DT")))
+                       F.col("VALOR").cast(DecimalType(18, 2)).alias("VALOR"), "MCC",
+                       F.sql_expr("CONVERT_TIMEZONE('UTC', ts)::TIMESTAMP_NTZ").alias("TS"), "DT",
+                       "LATITUDE", "LONGITUDE"))
 
       # 2. Duplicados: fica a versão mais recente de cada transação.
       ultima = Window.partition_by("TRANSACAO_ID").order_by(F.col("TS").desc())
