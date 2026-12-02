@@ -1,20 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 874 178" width="874" height="178" font-family="Avenir Next, Seravek, Gill Sans, Segoe UI, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1462 178" width="1462" height="178" font-family="Avenir Next, Seravek, Gill Sans, Segoe UI, sans-serif">
 <rect width="100%" height="100%" rx="16" fill="#F6F8F3"/>
-<text x="28" y="38" font-size="19" font-weight="600" fill="#1F3A2E">6. Orquestração</text>
+<text x="28" y="38" font-size="19" font-weight="600" fill="#1F3A2E">5. Orquestração</text>
 <path d="M258 107 C290 107, 290 107, 316 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M315 103 L322 107 L315 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
 <path d="M552 107 C584 107, 584 107, 610 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M609 103 L616 107 L609 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M846 107 C878 107, 878 107, 904 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M903 103 L910 107 L903 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
+<path d="M1140 107 C1172 107, 1172 107, 1198 107" fill="none" stroke="#7E9487" stroke-width="1.6"/><path d="M1197 103 L1204 107 L1197 111" fill="none" stroke="#7E9487" stroke-width="1.6"/>
 <rect x="28" y="64" width="230" height="86" rx="14" fill="#4F6D8F" stroke="#4F6D8F" stroke-width="1.8"/>
 <circle cx="50" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="50" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">1</text>
-<text x="70" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">A tabela de qualidade</text>
-<text x="70" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Tabela de auditoria</text>
+<text x="70" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Os arquivos do pipeline</text>
+<text x="70" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Notebooks como etapas</text>
 <rect x="322" y="64" width="230" height="86" rx="14" fill="#4F6D8F" stroke="#4F6D8F" stroke-width="1.8"/>
 <circle cx="344" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="344" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">2</text>
-<text x="364" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">O grafo de tasks</text>
-<text x="364" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Tasks: raiz, dependentes e</text>
-<text x="364" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">finalizer</text>
+<text x="364" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Criar o code bundle</text>
+<text x="364" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Code Bundle (CREATE CODE</text>
+<text x="364" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">BUNDLE)</text>
 <rect x="616" y="64" width="230" height="86" rx="14" fill="#4F6D8F" stroke="#4F6D8F" stroke-width="1.8"/>
 <circle cx="638" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="638" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">3</text>
-<text x="658" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Executar e monitorar</text>
-<text x="658" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">EXECUTE TASK ... AWAIT +</text>
-<text x="658" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">histórico</text>
+<text x="658" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">A tabela de qualidade</text>
+<text x="658" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Tabela de auditoria</text>
+<rect x="910" y="64" width="230" height="86" rx="14" fill="#4F6D8F" stroke="#4F6D8F" stroke-width="1.8"/>
+<circle cx="932" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="932" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="952" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">O grafo de tasks</text>
+<text x="952" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">Tasks: raiz, dependentes e</text>
+<text x="952" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">finalizer</text>
+<rect x="1204" y="64" width="230" height="86" rx="14" fill="#4F6D8F" stroke="#4F6D8F" stroke-width="1.8"/>
+<circle cx="1226" cy="86" r="12" fill="#FFFFFF" fill-opacity=".22"/><text x="1226" y="90" font-size="12" font-weight="600" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="1246" y="90" font-size="13.5" font-weight="600" fill="#FFFFFF">Executar e monitorar</text>
+<text x="1246" y="109" font-size="11" fill="#FFFFFF" fill-opacity=".85">EXECUTE TASK ... AWAIT +</text>
+<text x="1246" y="123" font-size="11" fill="#FFFFFF" fill-opacity=".85">histórico</text>
 </svg>
