@@ -134,7 +134,7 @@ nos:
     depende_de: [c_conta]
     tempo_min: 5
     objetivo: "Ligar a conta ao repositório do lab no GitHub: as definições do DCM, os scripts e os documentos passam a ser lidos direto de lá."
-    dica: "Antes de rodar, troque <ORGANIZACAO> no ORIGIN pelo endereço que o instrutor passar. Repositório público não precisa de segredo; para um privado, crie um SECRET com um token do GitHub e passe em GIT_CREDENTIALS. Depois de um push, rode ALTER GIT REPOSITORY ... FETCH."
+    dica: "O ORIGIN já aponta para o repositório público do lab. Repositório público não precisa de segredo; para um privado, crie um SECRET com um token do GitHub e passe em GIT_CREDENTIALS. Depois de um push, rode ALTER GIT REPOSITORY ... FETCH."
     vantagem: "Uma cópia versionada dos arquivos do lab dentro da conta, sem copiar e colar e sem instalar nada."
     sql: |
       -- ## Acesso ao GitHub: a API integration que libera a conta para ler repositórios do GitHub.
@@ -149,10 +149,10 @@ nos:
       -- O FETCH traz a versão mais recente; rode de novo depois de cada push no GitHub.
       USE ROLE ACCOUNTADMIN;
       CREATE SCHEMA IF NOT EXISTS VR_LAB.GIT COMMENT = 'Repositório do lab';
-      -- Troque <ORGANIZACAO> pelo endereço que o instrutor passar.
+      -- Repositório público do lab: não precisa de segredo.
       CREATE GIT REPOSITORY IF NOT EXISTS VR_LAB.GIT.SNOWDAY
         API_INTEGRATION = GIT_LAB
-        ORIGIN = 'https://github.com/<ORGANIZACAO>/snowday-vr.git';
+        ORIGIN = 'https://github.com/sfc-gh-dpiroto/se-latam-br-snowday-beneficios.git';
       ALTER GIT REPOSITORY VR_LAB.GIT.SNOWDAY FETCH;
     checkpoint: "LIST @VR_LAB.GIT.SNOWDAY/branches/main/dcm/lab/;"
     docs:
